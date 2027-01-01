@@ -30,4 +30,3 @@ function NagiAdapter:library_first_render()
  p.listRows=nil; p.listPage=1; p:go("library")
  return self:deferred(function() if nagi_panel()==p and p.listPage and #p.files>0 then return self:ok({expected_refresh=true}) end;return self:fail("Not rendered") end)
 end
-

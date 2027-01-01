@@ -59,4 +59,9 @@ def package():
 if __name__ == "__main__":
     ARCHIVE.unlink(missing_ok=True)
     run_tests()
+    report = subprocess.check_output(
+        [sys.executable, ROOT / "benchmark/report.py"], text=True)
+    if report.strip() not in (ROOT / "benchmark/README.md").read_text(encoding="utf8"):
+        sys.exit("Published benchmark tables differ from the saved samples")
+    print("Archived benchmark tables match all 72 saved samples.")
     package()
