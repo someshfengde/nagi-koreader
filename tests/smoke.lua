@@ -151,7 +151,7 @@ local bb=package.loaded["ffi/blitbuffer"]
 bb.COLOR_BLACK,bb.COLOR_WHITE,bb.Color8=0,255,function(n)return n end
 plugin=dofile("main.lua")
 n=plugin:new{ui=fm}
-for _,size in ipairs({{600,800},{758,1024},{1236,1648}}) do
+for _,size in ipairs({{600,800},{758,1024},{1236,1648},{800,600},{1024,758},{1648,1236}}) do
     for _,full in ipairs({false,true}) do
         chart(size[1],size[2],full,{60,0,300,15,0,120,240})
         if full then assert(labels["<1m"] and labels["5m"] and labels["0m"]) end
@@ -159,7 +159,7 @@ for _,size in ipairs({{600,800},{758,1024},{1236,1648}}) do
         chart(size[1],size[2],full,nil)
     end
 end
-print("Weekly line geometry, no data, zero activity and minute labels passed at three sizes")
+print("Weekly line geometry, no data, zero activity and minute labels passed in portrait and landscape")
 
 local closed=false
 package.loaded["lua-ljsqlite3/init"].open=function()
@@ -178,3 +178,38 @@ assert(#history==336,"duplicate samples")
 clock=clock+8*86400;reader:onPageUpdate()
 assert(#history==1 and history[1][1]==clock,"expired samples")
 print("Database failure recovery and battery retention passed")
+
+-- Exercise the rotation event, including invalidating stale tap regions.
+local screen=package.loaded.device.screen
+local text=package.loaded["ui/widget/textwidget"]
+local positions={}
+text.paintTo=function(o,_,x,y) positions[o.text]={x=x,y=y} end
+panel.mode="home"
+panel.dimen.w,panel.dimen.h=1236,1648
+for _,size in ipairs({{1648,1236},{600,800},{800,600},{1236,1648}}) do
+    local w,h=size[1],size[2]
+    screen.getWidth=function()return w end
+    screen.getHeight=function()return h end
+    panel:onSetDimensions()
+    assert(#panel.targets==0 and panel.ges_events.NagiTap[1].range.w==w)
+    assert(panel.ges_events.NagiSwipe[1].range.h==h)
+    for _,level in ipairs({0,83,100,false}) do
+        positions={}
+        panel.charge=level or nil
+        panel.battery_at=clock
+        draw()
+        local time=assert(positions[os.date("%H:%M")])
+        assert(math.abs(time.x+30-w/2)<=1,"clock drift")
+        if level then
+            local battery=assert(positions[level.."%"])
+            assert(battery.x>time.x+60 and battery.y==time.y)
+        else assert(not positions["83%"]) end
+    end
+    for _,target in ipairs(panel.targets) do
+        assert(target[1]>=0 and target[2]>=0 and target[3]<=w+1 and target[4]<=h+1,
+               "off-screen tap target "..tostring(target[5]))
+    end
+    tap("timer");assert(panel.mode=="timer");tap("back")
+    tap("stats");assert(panel.mode=="insights");tap("back")
+end
+print("Clock alignment, charge boundaries, rotation and touch regions passed")

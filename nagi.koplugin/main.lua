@@ -348,7 +348,7 @@ function Insights.paint(self,c,full)
         end
     end
     local step=width/7
-    local radius=math.max(1,floor(w*(full and .0025 or .0018)))
+    local radius=math.max(1,floor(min(w,h)*(full and .0025 or .0018)))
     local points={}
     if full then
         for j=0,2 do box(x,y-height*j/2,width,2,c.gray(218)) end
@@ -370,7 +370,7 @@ function Insights.paint(self,c,full)
         end
     end
     for i,point in ipairs(points) do
-        local r=math.max(2,floor(w*(full and .008 or .0035)))
+        local r=math.max(2,floor(min(w,h)*(full and .008 or .0035)))
         dot(point,r,c.ink)
         if i<7 and full then dot(point,math.max(1,r-2*radius),c.paper) end
         if full then
@@ -406,7 +406,7 @@ function Insights.paint(self,c,full)
         if s[1]>=first and s[1]<=now then
             local px=x+(s[1]-first)*width/86400
             local py=y-height*(s[2]-low)/(high-low)
-            local r=math.max(1,floor(w*(full and .003 or .002)))
+            local r=math.max(1,floor(min(w,h)*(full and .003 or .002)))
             if b then connect(b.x,b.y,px,py,r) end
             box(px-r,py-r,2*r+1,2*r+1)
             b={x=px,y=py,v=s[2],time=s[1]}
@@ -502,46 +502,61 @@ return function(self,c)
     local period=hour<12 and "morning" or (hour<17 and "afternoon" or "evening")
     local clock=c.clock or os.date("%H:%M")
     local battery=tonumber(c.cap)
-    local status=h*.031
-    label(os.date("%a   %d %b"):upper(),m,status,14,nil,w*.42,ash)
-    label(clock,battery and right-.17*w or right,status,16,"right",w*.19,ink)
+    -- Keep the time on the screen axis, independent of date and charge widths.
+    local wide=w>h
+    local status=h*(wide and .032 or .033)
+    local date=os.date("%a")..", "..os.date("%d"):gsub("^0","").." "..os.date("%b")
+    local scale=min(w,h)
+    label(date,m,status,15,nil,span*.38,ink)
+    label(clock,w*.5,status,17,"center",span*.22,ink)
     if battery then
-        rect(right-.14*w,status-h*.008,unit,h*.016,mist)
-        label(floor(battery).."%",right,status,15,"right",w*.12,ash)
+        local pct=max(0,min(100,floor(battery)))
+        local stroke=max(1,floor(scale*.002))
+        local bw,bh=floor(scale*.044),2*floor(scale*.011)
+        local bx,by=right-bw-2*stroke,floor(status-bh/2)
+        rect(bx,by,bw,bh)
+        rect(bx+stroke,by+stroke,bw-2*stroke,bh-2*stroke,paper)
+        rect(bx+bw,status-2*stroke,2*stroke,4*stroke)
+        if pct>0 then
+            rect(bx+2*stroke,by+2*stroke,(bw-4*stroke)*pct/100,bh-4*stroke)
+        end
+        label(pct.."%",bx-scale*.012,status,15,"right",span*.21,ink)
     end
-    local logo=min(w*.099,h*.079)
-    landscape(m,h*.089-.29*logo,logo)
-    local greeting_x=m+logo+w*.018
-    local timer_w=c.focus and w*.243 or w*.185
+    local logo=scale*(wide and .078 or .099)
+    local row=h*.091
+    landscape(m,row-.29*logo,logo)
+    local greeting_x=m+logo+scale*.018
+    local timer_w=scale*(c.focus and .243 or .185)
     local timer_x=right-timer_w
     local name=G_reader_settings:readSetting("nagi_name","")
-    label("Good "..period..(name~="" and ", "..name or ""),greeting_x,h*.089,c.focus and 21 or 23,nil,
-          timer_x-greeting_x-w*.014,ink,serif)
-    local timer_text=c.focus or "Timer"
+    label("Good "..period..(name~="" and ", "..name or ""),greeting_x,row,wide and 20 or c.focus and 21 or 23,nil,
+          timer_x-greeting_x-scale*.014,ink,serif)
     if c.focus then
-        rect(timer_x,h*.066,timer_w,h*.046,ink)
-        label(timer_text,timer_x+timer_w/2,h*.089,15,"center",timer_w-.016*w,paper)
+        rect(timer_x,row-h*.023,timer_w,h*.046,ink)
+        label(c.focus,timer_x+timer_w/2,row,15,"center",timer_w-.016*scale,paper)
     else
-        local r=min(.011*w,.009*h)
-        local x,y=timer_x+.035*w,h*.089
-        ring(x,y,r,unit)
-        rect(x-unit/2,y-r*.56,unit,r*.65)
-        rect(x,y,r*.48,unit)
-        label("Timer",right,y,16,"right",timer_w-.06*w)
+        local r=scale*.012
+        local tw=label("Timer",right,row,16,"right",timer_w-.045*scale)
+        local x=right-tw-r-scale*.012
+        ring(x,row,r,unit)
+        rect(x-unit/2,row-r*.56,unit,r*.65)
+        rect(x,row,r*.48,unit)
     end
-    hit(timer_x-.005*w,h*.052,timer_w+.025*w,h*.073,"timer")
-    rect(m,h*.128,span,unit)
+    hit(timer_x-.005*scale,h*.055,timer_w+.025*scale,h*.073,"timer")
+    rect(m,h*.131,span,unit)
 
     local b=self.current
     if b then
-        c.cover(b,m,.16*h,.242*w,.251*h)
-        local x=m+w*.286
+        local coverWidth=min(.242*w,.185*h)
+        c.cover(b,m,.16*h,coverWidth,.251*h)
+        local x=m+coverWidth+scale*.044
         local width=right-x
         label("CONTINUE  READING",x,h*.18,14,nil,width,ash)
         local first,second=heading(b.title)
+        if wide and #b.title<34 then first,second=b.title,"" end
         local has_author=type(b.author)=="string" and b.author~=""
         local mid=h*(has_author and .255 or .273)
-        local size=second=="" and 25 or 23
+        local size=wide and 20 or second=="" and 25 or 23
         label(first,x,mid-(second~="" and h*.022 or 0),size,nil,width,ink,serif)
         if second~="" then label(second,x,mid+h*.022,size,nil,width,ink,serif) end
         if has_author then label(b.author:gsub("[\r\n]+",", "),x,.328*h,15,nil,width,ash) end
@@ -557,7 +572,7 @@ return function(self,c)
         end
         hit(0,.132*h,w,.31*h,"resume")
     else
-        landscape((w-.23*w)/2,h*.17,.23*w)
+        landscape((w-.23*scale)/2,h*.17,.23*scale)
         label("Choose a book to begin",w/2,h*.327,24,"center",span,ink,serif)
         label("Open library  ›",w/2,h*.391,16,"center",span,ash)
         hit(0,.132*h,w,.31*h,"books")
@@ -583,7 +598,25 @@ return function(self,c)
     for i=1,min(4,#shelf) do
         local item=shelf[i]
         local x=m+offset+(i-1)*(cw+gap)
-        c.cover(item,x,h*.54,cw,h*.196)
+        if wide then
+            local bw=h*.119
+            c.cover(item,x,h*.545,bw,h*.178)
+            local tx=x+bw+h*.014
+            local tw=cw-bw-h*.014
+            local lines={""}
+            for word in item.title:gmatch("%S+") do
+                local last=lines[#lines]
+                if last~="" and #last+#word>10 then
+                    lines[#lines+1]=word
+                else
+                    lines[#lines]=last=="" and word or last.." "..word
+                end
+            end
+            for j=1,min(#lines,3) do label(lines[j],tx,h*(.536+j*.032),13,nil,tw,ink,serif) end
+            label(item.progress and floor(item.progress*100+.5).."%" or "Open",tx,h*.699,13,nil,tw,ash)
+        else
+            c.cover(item,x,h*.54,cw,h*.196)
+        end
         local progress=tonumber(item.progress)
         if progress and progress>0 then
             rect(x,h*.748,cw,unit,pale)
@@ -751,6 +784,7 @@ function Panel:onSetDimensions(d)
     if w~=self.dimen.w or h~=self.dimen.h then
         if self.current and self.current.image then self.current.image:free(); self.current.image=nil end
         if self.pages then self:setPage(self.page) end
+        self.targets={}
         self.dimen=Geom:new{x=0,y=0,w=w,h=h}
         self.ges_events.NagiTap[1]=Gesture:new{ges="tap",range=self.dimen}
         self.ges_events.NagiSwipe[1]=Gesture:new{ges="swipe",range=self.dimen}
@@ -857,7 +891,10 @@ function Panel:loadCovers()
                 local w,h=raw:getWidth(),raw:getHeight()
                 local sw,sh=self.dimen.w,self.dimen.h
                 local thumb=floor((sw-2*floor(sw*.062)-3*floor(sw*.028))/4)
-                local scale=b==self.current and min(sw*.242/w,sh*.251/h) or min(thumb/w,sh*.196/h)
+                local scale
+                if b==self.current then scale=min(sw*.242/w,sh*.185/w,sh*.251/h)
+                elseif sw>sh then scale=min(sh*.119/w,sh*.178/h)
+                else scale=min(thumb/w,sh*.196/h) end
                 b.image=Render:scaleBlitBuffer(raw,math.max(1,floor(w*scale)),math.max(1,floor(h*scale)),true)
             end
         end)
@@ -889,6 +926,7 @@ function Panel:paintTo(bb)
         local d=t:getSize()
         t:paintTo(bb,floor(x-(align=="center" and d.w/2 or align=="right" and d.w or 0)),floor(y-d.h/2))
         t:free()
+        return d.w
     end
     self.targets={}
     local function hit(x,y,width,height,id)
@@ -911,6 +949,11 @@ function Panel:paintTo(bb)
                 box(x,y,cw,ch,gray(234))
                 box(x+cw*.07,y,2,ch,gray(182))
                 box(x+cw*.19,y+ch*.23,cw*.25,3)
+                if w>h and ch<h*.19 then
+                    local initial=b.title:match("^%s*(.[\128-\191]*)") or ""
+                    label(initial,x+cw*.535,y+ch*.54,29,"center",cw*.78,gray(70),serif)
+                    return
+                end
                 local line,lines="",{}
                 for word in b.title:gmatch("%S+") do
                     if #line+#word>10 and #line>0 then lines[#lines+1]=line; line="" end
