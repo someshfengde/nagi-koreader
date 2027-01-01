@@ -1,0 +1,26 @@
+name: Verify Nagi
+on: [push, pull_request, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    strategy:
+      matrix:
+        lua: [lua5.1, luajit]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: sudo apt-get update -qq && sudo apt-get install -y ${{ matrix.lua }}
+      - run: python3 verify.py
+        env:
+          LUA: ${{ matrix.lua }}
+          TZ: America/New_York
+      - uses: actions/upload-artifact@v4
+        if: matrix.lua == 'luajit'
+        with:
+          name: verified-nagi
+          path: dist/nagi.koplugin.zip
+          if-no-files-found: error

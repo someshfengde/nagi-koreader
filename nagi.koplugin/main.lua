@@ -339,15 +339,48 @@ function Insights.paint(self,c,full)
         box(w*.5,h*.786,2,h*.052,soft)
         c.hit(0,h*.766,w,h*.093,"insights")
     end
-    local step=width/7
-    for i,d in ipairs(week) do
-        local cx=x+(i-.5)*step
-        local high=math.max(2,height*d.seconds/peak)
-        box(cx-step*.31,y-high,step*.62,high,i==7 and c.ink or c.gray(132))
-        if full then
-            label(os.date("%a",d.start),cx,y+h*.031,14,"center",step)
-            if week.ready then label(tostring(floor(d.seconds/60+.5)).."m",cx,y-high-h*.022,13,"center",step) end
+    -- One observation per local calendar day. Leave missing statistics blank.
+    local function connect(x1,y1,x2,y2,r)
+        local dx,dy=x2-x1,y2-y1
+        local count=math.max(1,math.ceil(math.max(math.abs(dx),math.abs(dy))/r))
+        for j=0,count do
+            box(x1+dx*j/count-r,y1+dy*j/count-r,2*r,2*r)
         end
+    end
+    local step=width/7
+    local radius=math.max(1,floor(w*(full and .0025 or .0018)))
+    local points={}
+    if full then
+        for j=0,2 do box(x,y-height*j/2,width,2,c.gray(218)) end
+    end
+    for i,d in ipairs(week) do
+        local px=x+(i-.5)*step
+        local py=y-height*d.seconds/peak
+        if full then label(os.date("%a",d.start),px,y+h*.031,14,"center",step) end
+        if week.ready then
+            local prev=points[i-1]
+            if prev then connect(prev.x,prev.y,px,py,radius) end
+            points[i]={x=px,y=py,seconds=d.seconds}
+        end
+    end
+    local function dot(point,r,color)
+        for row=-r,r do
+            local dx=floor(math.sqrt(r*r-row*row))
+            box(point.x-dx,point.y+row,2*dx+1,1,color)
+        end
+    end
+    for i,point in ipairs(points) do
+        local r=math.max(2,floor(w*(full and .008 or .0035)))
+        dot(point,r,c.ink)
+        if i<7 and full then dot(point,math.max(1,r-2*radius),c.paper) end
+        if full then
+            local n=floor(point.seconds/60+.5)
+            local text=n==0 and point.seconds>0 and "<1m" or n.."m"
+            label(text,point.x,point.y-h*.024,13,"center",step)
+        end
+    end
+    if not week.ready and full then
+        label("Reading statistics unavailable",w/2,y-height*.75,15,"center",span,muted)
     end
     local samples=G_reader_settings:readSetting("nagi_charge_history",{})
     local now=os.time()
@@ -374,11 +407,7 @@ function Insights.paint(self,c,full)
             local px=x+(s[1]-first)*width/86400
             local py=y-height*(s[2]-low)/(high-low)
             local r=math.max(1,floor(w*(full and .003 or .002)))
-            if b then
-                local dx=px-b.x
-                local n=math.max(1,math.ceil(math.max(dx,math.abs(py-b.y))/r))
-                for j=1,n do box(b.x+dx*j/n-r,b.y+(py-b.y)*j/n-r,r*2,r*2) end
-            end
+            if b then connect(b.x,b.y,px,py,r) end
             box(px-r,py-r,2*r+1,2*r+1)
             b={x=px,y=py,v=s[2],time=s[1]}
             a=a or b
@@ -849,7 +878,7 @@ function Panel:onCloseWidget()
 end
 function Panel:paintTo(bb)
     local w,h=self.dimen.w,self.dimen.h
-    
+
     local m=floor(w*.062)
     local function box(x,y,width,height,color)
         bb:paintRect(floor(x),floor(y),floor(width),floor(height),color or ink)

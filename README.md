@@ -2,7 +2,7 @@
 
 A Kindle dashboard with a four-book shelf, a reading timer, and a week of reading activity. An optional reading preset puts the book title, clock and battery at the top of the page, with a thin progress line, chapter, page count and percentage at the bottom.
 
-[Download Nagi 3.1](https://github.com/someshfengde/nagi-koreader/releases/latest/download/nagi.koplugin.zip) · [Release notes](https://github.com/someshfengde/nagi-koreader/releases/latest)
+[Download Nagi 3.2](https://github.com/someshfengde/nagi-koreader/releases/latest/download/nagi.koplugin.zip) · [Release notes](https://github.com/someshfengde/nagi-koreader/releases/latest)
 
 <img src="docs/home.png" width="46%" alt="Home with a book in progress, four covers, reading minutes and a battery trend"> <img src="docs/stats.png" width="46%" alt="Seven days of reading minutes and battery readings from the last 24 hours">
 
@@ -19,7 +19,7 @@ The dashboard and reading bars are separate choices. From the file browser's Too
 ## Using Nagi
 
 - Tap the current book to continue. Swipe across the shelf to change pages. Nagi lists EPUB, MOBI and PDF files directly in KOReader's home folder, newest first. If there is no configured folder it tries `/mnt/us/Books`, then `/mnt/us/documents`. Use **Library → Files** for other folders.
-- Tap the chart strip or **Stats**. The bars show minutes by local day from the Reading statistics plugin. Sessions count toward the day each page record started. Unsaved reading time may appear after closing the book.
+- Tap the chart strip or **Stats**. The line shows minutes by local day from the Reading statistics plugin. The filled dot marks today. Sessions count toward the day each page record started. Unsaved reading time may appear after closing the book.
 - The battery chart connects observed levels over the last 24 hours, including charging. The small chart scales to the observed range. The detail chart spans 0–100%. Gaps between samples are estimates. No background polling or wake alarm is added.
 - **Timer** uses KOReader's Read timer plugin. **Games** includes Mini Sudoku, Lanterns and Crest Pairs.
 
@@ -33,9 +33,19 @@ Reading totals come from a local, query-only SQLite connection. Nagi stores up t
 
 Targeted at portrait Kindle displays with KOReader v2026.07.2. Lua tests ran on a Kindle with simulated UI events. Physical touchscreen layout and other firmware versions remain unverified.
 
-To run the smoke test from the repository root with Lua 5.1 or LuaJIT, run
+## Verify a change
+
+[![Verify Nagi](https://github.com/someshfengde/nagi-koreader/actions/workflows/verify.yml/badge.svg)](https://github.com/someshfengde/nagi-koreader/actions/workflows/verify.yml)
+
+Run this from the repository root with Python 3.9+ and LuaJIT, Lua 5.1, or uv installed.
 
 ```sh
-cd nagi.koplugin
-luajit ../tests/smoke.lua
+python3 verify.py
 ```
+
+The command runs the test suite and builds `dist/nagi.koplugin.zip` only after it passes. Set `LUA` to choose an interpreter. If only uv is available, the first run downloads Lupa for Lua 5.1. No Kindle, account or personal data is needed.
+
+- GitHub Actions runs Lua 5.1 and LuaJIT on pushes and pull requests. Use **Actions → Verify Nagi → Run workflow** to retest manually.
+- Tests exercise the dashboard, reading preset and restore, page swipes, timer, games, suspend and resume, database errors and battery sample limits. They check the weekly line at three screen sizes using simulated paint calls.
+- When changing a control, update the tap tests in `tests/smoke.lua`. When adding a runtime file, include it in `FILES` in `verify.py`. The ZIP check rejects unexpected entries.
+- Before releasing, check physical touch targets, e-ink refresh and font fit on a Kindle. Open an EPUB, turn a page, resume from sleep and confirm that the dashboard still opens.

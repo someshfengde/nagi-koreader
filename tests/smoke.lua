@@ -97,3 +97,84 @@ end
 menu.nagi_default.callback();assert(values.start_with=="homescreen_simpleui" and target=="homescreen")
 menu.nagi_default.callback();assert(values.start_with=="filemanager" and target=="library")
 print("Navigation, relaunch, timer, bookshelf, 32 rounds, pause, sleep, back and restore passed")
+
+-- Regression checks on the actual paint calls. A bar chart, disconnected
+-- points or inverted scale must fail even if the day labels are unchanged.
+assert(dofile("_meta.lua").version:match("^%d+%.%d+%.%d+$"))
+local function chart(width,height,full,series)
+    panel.dimen.w,panel.dimen.h=width,height
+    panel.mode=full and "insights" or "home"
+    panel.week={ready=series~=nil,total=0}
+    local peak=60
+    for i=1,7 do
+        local seconds=series and series[i] or 0
+        panel.week[i]={seconds=seconds,start=clock-(7-i)*86400}
+        panel.week.total=panel.week.total+seconds
+        peak=math.max(peak,seconds)
+    end
+    local left=math.floor(width*.062)
+    local step=(full and width-2*left or width*.17)/7
+    local baseline=height*(full and .407 or .837)
+    local amplitude=height*(full and .149 or .046)
+    local ink={}
+    labels={}
+    panel:paintTo({blitFrom=nop,paintRect=function(_,x,y,w,h,color)
+        if color~=0 or x<left-1 or x>left+7*step or
+           y<baseline-amplitude-12 or y>baseline+12 then return end
+        for col=x,x+w-1 do
+            local pixels=ink[col] or {}
+            ink[col]=pixels
+            for row=y,y+h-1 do pixels[row]=true end
+        end
+    end})
+    if not series then
+        assert(next(ink)==nil,"unavailable statistics plotted as zeros")
+        if full then assert(labels["Reading statistics unavailable"]) end
+        return
+    end
+    for i=1,6 do
+        local x0=left+(i-.5)*step
+        for _,fraction in ipairs({.25,.5,.75}) do
+            local x=math.floor(x0+step*fraction)
+            local seconds=series[i]*(1-fraction)+series[i+1]*fraction
+            local y=baseline-amplitude*seconds/peak
+            local match=false
+            for row in pairs(ink[x] or {}) do
+                if math.abs(row-y)<6 then match=true end
+            end
+            assert(match,"missing line segment "..i.." at width "..width)
+        end
+    end
+end
+local bb=package.loaded["ffi/blitbuffer"]
+-- Reload with numeric ink to distinguish plotted pixels from grid lines.
+bb.COLOR_BLACK,bb.COLOR_WHITE,bb.Color8=0,255,function(n)return n end
+plugin=dofile("main.lua")
+n=plugin:new{ui=fm}
+for _,size in ipairs({{600,800},{758,1024},{1236,1648}}) do
+    for _,full in ipairs({false,true}) do
+        chart(size[1],size[2],full,{60,0,300,15,0,120,240})
+        if full then assert(labels["<1m"] and labels["5m"] and labels["0m"]) end
+        chart(size[1],size[2],full,{0,0,0,0,0,0,0})
+        chart(size[1],size[2],full,nil)
+    end
+end
+print("Weekly line geometry, no data, zero activity and minute labels passed at three sizes")
+
+local closed=false
+package.loaded["lua-ljsqlite3/init"].open=function()
+    return {exec=nop,rowexec=function()error("missing statistics table")end,
+        close=function()closed=true end}
+end
+panel:onResume()
+assert(closed and not panel.week.ready,"must close DB on failed query")
+local history={}
+values.nagi_charge_history=history
+clock=1000000
+for i=1,340 do clock=clock+301; reader:onPageUpdate() end
+assert(#history==336,"history bound")
+reader:onSuspend();reader:onResume()
+assert(#history==336,"duplicate samples")
+clock=clock+8*86400;reader:onPageUpdate()
+assert(#history==1 and history[1][1]==clock,"expired samples")
+print("Database failure recovery and battery retention passed")
