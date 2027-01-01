@@ -1,0 +1,47 @@
+name: Benchmark Nagi
+
+on:
+  workflow_dispatch:
+  release:
+    types: [published]
+
+permissions:
+  contents: read
+
+jobs:
+  startup:
+    if: github.event_name == 'workflow_dispatch' || !github.event.release.prerelease
+    runs-on: macos-26
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - name: Check out benchmark harness
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          repository: d1-m4ss/kindle_benchmark
+          ref: b3f8edc14968487d63a64ef3bf2f9447b9b100b9
+          path: vendor/suite
+          persist-credentials: false
+      - name: Check out CyberUI 1.7.1
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          repository: EmirErtorer/CyberUI.koplugin
+          ref: 2f1a11f7868b4e3cd36b53abed7b2b5bc2727b73
+          path: vendor/cyberui
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: "3.13"
+      - name: Install synthetic EPUB generator dependency
+        run: "python -m pip install --only-binary=:all: Pillow==12.1.0"
+      - name: Measure 50 and 2,000 books on the same runner
+        run: python benchmark/ci.py
+      - name: Upload the comparison and anonymized samples
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: startup-${{ github.sha }}
+          path: ${{ runner.temp }}/nagi-results/
+          if-no-files-found: error
+          retention-days: 30

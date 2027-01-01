@@ -85,7 +85,10 @@ def main():
         ap.add_argument("--" + key, type=Path, required=True)
     ap.add_argument("--previous", type=Path)
     ap.add_argument("--books", type=int, choices=[50, 2000], default=50)
+    ap.add_argument("--runs", type=int, default=15, help="Measured launches per stack, excluding setup")
     args = ap.parse_args()
+    if args.runs < 1:
+        ap.error("--runs must be positive")
     args.out = args.out.resolve()
     args.out.mkdir(parents=True, exist_ok=False)
     install_adapter(args.suite, args.out / "harness")
@@ -97,7 +100,7 @@ def main():
     sources["current"] = args.nagi
     names = list(sources)
     samples = {n: [] for n in names}
-    for i in range(10):
+    for i in range(args.runs + 1):
         pivot = i % len(names)
         for name in names[pivot:] + names[:pivot]:
             point = probe(args, name, sources[name], i)
