@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="284" viewBox="0 0 1200 284" role="img" aria-labelledby="name desc">
+  <title id="name">Nagi for KOReader</title>
+  <desc id="desc">An orange sun above dark mountain ridges and still water.</desc>
+  <rect width="1200" height="284" fill="#f5f2e9"/>
+  <circle cx="966" cy="101" r="62" fill="#d75d3d"/>
+  <path fill="#c9d1c8" d="M363 212L492 166 534 171 603 133 626 145 660 126 692 145 783 107 833 131 871 114 951 154 1075 95 1100 107 1200 64V218Z"/>
+  <path fill="#839d98" d="M409 213L522 185 582 151 609 159 747 58 798 85 842 134 891 144 969 184 1073 157 1134 174 1200 146V219Z"/>
+  <path fill="#f5f2e9" d="M678 109L747 58 798 85 831 122 783 96 793 111 756 85 762 103 730 82 706 103 715 90Z"/>
+  <path fill="#436663" d="M441 215L544 179 576 183 695 117 746 147 785 151 870 187 912 178 1022 136 1049 137 1131 99 1200 128V220Z"/>
+  <path fill="#132e30" d="M334 219Q476 209 558 183T705 187L815 208 865 205 938 186 991 192Q1121 173 1200 129V221H334Z"/>
+  <path fill="#c9d1c8" d="M492 226H1200V284H1138L1011 249 836 273 666 238Z"/>
+  <g fill="none" stroke-linecap="round">
+    <path stroke="#132e30" stroke-width="3" d="M73 220H1200M534 233H769M694 247H862M994 235H1198M1020 260H1146"/>
+    <path stroke="#f5f2e9" stroke-width="5" d="M599 239H714M775 251H959M935 230H1133M1096 269H1200"/>
+    <path stroke="#d75d3d" stroke-width="4" d="M887 229H990M920 239H1014M958 249H980"/>
+    <path stroke="#132e30" stroke-width="3" d="M481 84q12-2 18 7 6-12 20-12M530 61q8-1 13 5 6-9 15-9M551 93q7 0 11 5 5-8 12-8"/>
+  </g>
+  <text x="66" y="133" fill="#132e30" font-family="Georgia, 'Times New Roman', serif" font-size="128" letter-spacing="-5">Nagi</text>
+  <text x="78" y="192" fill="#30504e" font-family="Arial, sans-serif" font-weight="bold" font-size="21" letter-spacing="5">FOR KOREADER</text>
+</svg>

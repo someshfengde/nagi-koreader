@@ -1,0 +1,70 @@
+# Nagi user guide
+
+[Install Nagi](../README.md#install) · [Power and battery](#power-and-battery) · [Troubleshooting](#troubleshooting) · [Update or remove](#updating-or-removing-nagi)
+
+## First launch
+
+Open **Tools → Nagi** from KOReader’s file browser. You can try the dashboard without changing what opens at startup. To get back to the browser, use **Library → Files**.
+
+| In the file browser’s Tools menu | What it does |
+| --- | --- |
+| Open Nagi at startup | Opens Nagi over the file browser. Turn it off to restore your previous startup choice. |
+| Nagi greeting | Sets the name next to the mountain. Save an empty name for a plain greeting. |
+| Nagi reading bars | Saves your existing bar settings and applies the Nagi preset. Open a book to see it. |
+| Nagi power mode | Changes how Nagi loads covers, updates the clock and samples battery levels. |
+
+## Find a book
+
+The current book has its own spot above the shelf. Swipe the shelf or tap its arrows to browse the other books, four at a time. **Library** lists seven books per page. **History** and **Collections** open KOReader’s own views.
+
+Nagi shows EPUB, MOBI and PDF files directly inside KOReader’s home folder, newest modification first. It skips hidden files and subfolders. If no home folder is configured, Nagi tries `/mnt/us/Books`. If that directory is missing, it tries `/mnt/us/documents`. Use **Library → Files** to browse other locations.
+
+Choose **Search → Search on Kindle** to search locally, or **Pick a book for me** for a random suggestion from the shelf. Optional third-party search plugins have their own settings and network behavior.
+
+## Reading and breaks
+
+**Reading bars** use KOReader’s native layout. The top bar targets paginated, reflowable books such as EPUB. Fixed-layout PDFs and continuous scrolling behave differently. The bottom bar can show a chapter name when the book provides a table of contents.
+
+**Timer** uses KOReader’s Read timer plugin. Pick 5, 15, 25 or 45 minutes, or adjust the time one minute at a time. Start the timer, then open your book. Return to Timer to stop it.
+
+**Games** saves a round when you leave it. In Mini Sudoku, use each number once per row, column and two-by-two box. In Lanterns, tapping a light toggles its neighbors too. In Crest Pairs, match the hidden symbols.
+
+## Power and battery
+
+Tap the battery percentage on Home. Balanced is the default.
+
+| Mode | First cover request | Gap between requests | Extra thumbnails | Page-turn sampling interval |
+| --- | ---: | ---: | ---: | ---: |
+| Balanced | 100 ms | 55 ms | 4 | 5 min |
+| Power save | Text only | — | 0 | 15 min |
+| Performance | 15 ms | 15 ms | 12 | 5 min |
+
+These delays control when Nagi requests images. Decoding and display take additional time. Nagi cancels queued cover work when you leave Home or suspend the device. It releases thumbnails on rotation and close. Power save leaves the idle clock at the last interaction time. Active timers and games still keep time.
+
+### Reading the charts
+
+- **Seven days** sums time by the local day each page record started. The last point is today. KOReader may commit recent activity when you close a book.
+- **Battery** connects readings from the last 24 hours, including charging. Home scales the line to the observed range. Stats uses a fixed 0–100% range. A line across a gap does not tell you exactly when the battery changed.
+- Nagi reads KOReader’s local statistics database through a query-only connection. It keeps up to 336 local battery samples, pruning readings older than seven days as samples arrive. The dashboard adds no wake alarms.
+
+To compare modes, start unplugged. Keep the book, brightness, Wi-Fi state and session length the same. Compare several sessions and record sleep separately from reading.
+
+## Troubleshooting
+
+| Symptom | What to check |
+| --- | --- |
+| Nagi is missing from Tools | Return to the file browser. Check Plugin management and the folder path. The ZIP should unpack to one `nagi.koplugin` directory containing `main.lua` and `_meta.lua`. Restart KOReader. |
+| A notice covers Home after installation | Wait for KOReader’s first-run book cache message to disappear or dismiss it. |
+| A book is missing | Check the home folder, file extension and current book above the shelf. Use Files for subfolders. |
+| All covers are text | Switch from Power save to Balanced. Some documents have no cover image. |
+| The weekly line is empty | Enable Reading statistics, read for a few minutes, close the book and reopen Stats. A missing database and a zero-minute week display differently. |
+| The timer cannot start | Enable Read timer in KOReader’s Plugin management and restart. |
+| Another dashboard opens | Choose one startup dashboard. Nagi works without SimpleUI. |
+
+Still stuck? [Report a bug](https://github.com/someshfengde/nagi-koreader/issues/new?template=bug.yml). Remove account details and personal file paths from screenshots or logs.
+
+## Updating or removing Nagi
+
+**Update** by exiting KOReader, moving the old `nagi.koplugin` folder outside `plugins`, then following the [install steps](../README.md#install). Keep the previous folder until the new version opens. To roll back, exit KOReader and swap the folders back.
+
+**Remove** by turning off **Nagi reading bars** if enabled, then **Open Nagi at startup**. Restoring the bars also reverts any changes you made to those settings while the preset was active. Exit KOReader and move the plugin folder outside `plugins`. Your saved Nagi preferences and game progress remain on the device.

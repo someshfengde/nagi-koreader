@@ -59,6 +59,7 @@ def package():
 if __name__ == "__main__":
     ARCHIVE.unlink(missing_ok=True)
     run_tests()
+    subprocess.run([sys.executable, ROOT / "tests/docs.py"], check=True)
     report = subprocess.check_output(
         [sys.executable, ROOT / "benchmark/report.py"], text=True)
     if report.strip() not in (ROOT / "benchmark/README.md").read_text(encoding="utf8"):

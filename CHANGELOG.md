@@ -1,0 +1,28 @@
+# Nagi release history
+
+[Download the latest plugin ZIP](https://github.com/someshfengde/nagi-koreader/releases/latest/download/nagi.koplugin.zip) · [Upgrade instructions](docs/guide.md#updating-or-removing-nagi)
+
+## [3.5.0](https://github.com/someshfengde/nagi-koreader/releases/tag/v3.5.0)
+
+- Deferred building the hidden file browser and loading weekly statistics until needed.
+- Reused CoverBrowser thumbnails while preserving custom covers.
+- Added a safe startup fallback after removing SimpleUI and [reproducible performance comparisons](benchmark/README.md).
+
+## [3.4.0](https://github.com/someshfengde/nagi-koreader/releases/tag/v3.4.0)
+
+- Added Balanced, Power save and Performance modes.
+- Limited thumbnail memory and canceled pending cover work during sleep.
+
+## [3.3.0](https://github.com/someshfengde/nagi-koreader/releases/tag/v3.3.0)
+
+- Centered the clock and added a battery gauge.
+- Placed titles beside covers in landscape and tested touch regions after rotation.
+
+## [3.2.0](https://github.com/someshfengde/nagi-koreader/releases/tag/v3.2.0)
+
+- Switched weekly activity to a line chart and distinguished unavailable statistics from zero reading time.
+- Added automated tests and ZIP verification for Lua 5.1 and LuaJIT.
+
+## [3.1.0](https://github.com/someshfengde/nagi-koreader/releases/tag/v3.1.0)
+
+- First public release with a bookshelf, reading bars, weekly activity, battery history, timer and three puzzles.

@@ -1,0 +1,37 @@
+name: Bug report
+description: Report a problem with Nagi on your device or in the emulator.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: Please remove credentials, personal book titles and private paths from screenshots and logs.
+  - type: input
+    id: environment
+    attributes:
+      label: Device, KOReader version and Nagi version
+      placeholder: Kindle Paperwhite 5, KOReader 2026.07.2, Nagi 3.5.0
+    validations:
+      required: true
+  - type: dropdown
+    id: orientation
+    attributes:
+      label: Screen orientation
+      options: [Portrait, Landscape, Both, Unknown]
+  - type: dropdown
+    id: mode
+    attributes:
+      label: Power mode
+      options: [Balanced, Power save, Performance, Unknown]
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: Where did you start and what did you tap? Mention the book format if relevant.
+    validations:
+      required: true
+  - type: textarea
+    id: outcome
+    attributes:
+      label: Expected and observed behavior
+    validations:
+      required: true

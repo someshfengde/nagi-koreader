@@ -1,81 +1,78 @@
-# Nagi for KOReader
+# <img src="docs/nagi.svg" width="100%" alt="Nagi for KOReader">
 
-A Kindle dashboard with a four-book shelf, a reading timer, and a week of reading activity. An optional reading preset puts the book title, clock and battery at the top of the page, with a thin progress line, chapter, page count and percentage at the bottom.
+**A reading dashboard for Kindle.** Pick up your last book, browse your shelf and see how much you’ve read this week. Nagi runs inside KOReader and works on its own, without SimpleUI.
 
-[Download Nagi 3.5](https://github.com/someshfengde/nagi-koreader/releases/latest/download/nagi.koplugin.zip) · [Release notes](https://github.com/someshfengde/nagi-koreader/releases/latest)
+[![Latest release](https://img.shields.io/github/v/release/someshfengde/nagi-koreader?label=release&color=315e59)](https://github.com/someshfengde/nagi-koreader/releases/latest)
+[![Verification](https://github.com/someshfengde/nagi-koreader/actions/workflows/verify.yml/badge.svg?branch=main)](https://github.com/someshfengde/nagi-koreader/actions/workflows/verify.yml)
+[![Downloads](https://img.shields.io/github/downloads/someshfengde/nagi-koreader/total?color=315e59)](https://github.com/someshfengde/nagi-koreader/releases)
 
-<img src="docs/home.png" width="46%" alt="Home with a book in progress, four covers, reading minutes and a battery trend"> <img src="docs/stats.png" width="46%" alt="Seven days of reading minutes and battery readings from the last 24 hours">
+**[↓ Download nagi.koplugin.zip](https://github.com/someshfengde/nagi-koreader/releases/latest/download/nagi.koplugin.zip)** · [Install](#install) · [Guide](docs/guide.md) · [Benchmarks](benchmark/README.md) · [What’s new](CHANGELOG.md)
 
-<img src="docs/landscape.png" width="93%" alt="Landscape dashboard with titles beside the covers and a centered clock">
+| [![Current book, shelf and today's reading time](docs/home.png)](docs/home.png) | [![Seven days of reading and battery history](docs/stats.png)](docs/stats.png) | [![Reading timer with four presets](docs/timer.png)](docs/timer.png) |
+| :---: | :---: | :---: |
+| **Home** | **Reading stats** | **Timer** |
 
-*Simulated displays using sample data. Fonts and spacing vary by device.*
-
-## Performance
-
-[See the comparison with stock KOReader and CyberUI](benchmark/README.md) for measured launch times, memory use, the two synthetic libraries and reproduction steps. Nagi works without SimpleUI. Its optional dashboard delays building the hidden KOReader file list until you need it. **Library → Files** opens the native browser.
+*Captured in KOReader’s emulator with sample covers and data. Select a screenshot to enlarge it.*
 
 ## Install
 
-1. Start with a Kindle that already runs KOReader. Exit KOReader and connect the Kindle over USB.
-2. Extract the release ZIP. Copy the entire `nagi.koplugin` folder into `koreader/plugins/` on the Kindle. Check that `koreader/plugins/nagi.koplugin/main.lua` exists. For upgrades, move the previous folder outside `plugins` first.
-3. Eject the Kindle, start KOReader and open **Tools → Nagi** from the file browser. Check Plugin management if the entry is missing.
+You’ll need a Kindle that already runs [KOReader](https://github.com/koreader/koreader).
 
-The dashboard and reading bars are separate choices. From the file browser's Tools menu, choose **Open Nagi at startup**, **Nagi greeting** or **Nagi reading bars**. The bars take effect the next time you open a book. The header targets paginated, reflowable books such as EPUB. PDFs keep their own page layout. The clock updates with page redraws.
+1. Download **[nagi.koplugin.zip](https://github.com/someshfengde/nagi-koreader/releases/latest/download/nagi.koplugin.zip)** and extract it. Choose the plugin ZIP from the release assets.
+2. Exit KOReader, connect your Kindle over USB and copy the **nagi.koplugin** folder into **koreader/plugins/**. Check that the path ends in `koreader/plugins/nagi.koplugin/main.lua`.
+3. Eject the Kindle, start KOReader and choose **Tools → Nagi** in the file browser.
 
-## Power modes
+Want Nagi every time you start KOReader? Turn on **Tools → Open Nagi at startup**. To return to the native file browser, tap **Library → Files**.
 
-Tap the **battery percentage** on the dashboard or open **Tools → Nagi power mode** from the file browser. The selection is saved locally. Balanced is the default.
+[Upgrading, troubleshooting and uninstalling](docs/guide.md#updating-or-removing-nagi)
 
-| Mode | Covers kept beyond the visible shelf | When to use it |
-| --- | --- | --- |
-| Balanced | Up to 4 | Everyday reading and switching between two shelves |
-| Power save | None. Uses text covers throughout | Long reading sessions, low battery or low memory |
-| Performance | Up to 12 | Frequent browsing with more memory available |
+## On your Kindle
 
-Performance schedules the first visible cover after 15 ms and spaces subsequent requests by 15 ms. Balanced waits 100 ms and spaces requests by 55 ms, giving you more time to swipe past a shelf. These are scheduling delays. Actual image load times vary.
+- **Read** · Tap your current book to resume. Swipe the shelf for more books. Turn on **Nagi reading bars** for a quieter header and a thin progress line above the chapter and page count.
+- **Track** · Tap the chart strip to see seven days of reading and 24 hours of battery readings. The filled dot marks today.
+- **Focus** · Set a reading timer before opening a book. Take a break with Mini Sudoku, Lanterns or Crest Pairs.
+- **Rotate** · In landscape, titles and progress move beside the book covers. [View the landscape screenshot](docs/landscape.png).
 
-Power save refreshes the idle clock on interaction. The reading timer and active games still track time. During page turns the battery sampling interval increases from five to fifteen minutes. All modes cancel queued covers when leaving home or suspending and release thumbnails on rotation or close. Nagi does not change CPU frequencies, Wi-Fi, SSH or system sleep settings.
+<details>
+<summary><strong>See landscape, power modes and puzzles</strong></summary>
 
-<img src="docs/power.png" width="35%" alt="Mode selection with Balanced active">
+[![Landscape layout](docs/landscape.png)](docs/landscape.png)
 
-### How to check performance
+| [![Power modes](docs/power.png)](docs/power.png) | [![Lanterns](docs/lights.png)](docs/lights.png) | [![Mini Sudoku](docs/sudoku.png)](docs/sudoku.png) |
+| :---: | :---: | :---: |
+| Power modes | Lanterns | Mini Sudoku |
 
-The test suite counts cover requests on a 16-book fixture. It starts on shelf 1, visits 2, 3 and 4, then returns through 3, 2 and 1. It excludes the current book. The uncached algorithm needs 28 requests. The limits are 24 for Balanced, 16 for Performance and zero for Power save. Tests also check for pending work during suspend and double releases. These are work counts, not measurements of battery life.
+</details>
 
-For a battery comparison, use the same brightness, connection state, book and reading duration in each mode. Start unplugged and compare several sessions. Keep suspended time separate from active reading. The battery graph includes charging and can have long gaps.
+## Choose a power mode
 
-The [KOReader UI benchmark](https://github.com/d1-m4ss/kindle_benchmark) informed the separation of startup, navigation and memory costs. Its emulator results do not measure Nagi on Kindle hardware.
+Tap the battery percentage or open **Tools → Nagi power mode**. Start with **Balanced**.
 
-## Using Nagi
+| Mode | What changes |
+| --- | --- |
+| **Balanced** | Keeps up to four extra thumbnails so you can swipe back one shelf. |
+| **Power save** | Uses text covers and updates the idle clock on interaction. Timers still run. |
+| **Performance** | Starts loading covers sooner and keeps up to twelve extra thumbnails. |
 
-- Tap the current book to continue. Swipe across the shelf to change pages. Nagi lists EPUB, MOBI and PDF files directly in KOReader's home folder, newest first. If there is no configured folder it tries `/mnt/us/Books`, then `/mnt/us/documents`. Use **Library → Files** for other folders.
-- Tap the chart strip or **Stats**. The line shows minutes by local day from the Reading statistics plugin. The filled dot marks today. Sessions count toward the day each page record started. Unsaved reading time may appear after closing the book.
-- The battery chart connects observed levels over the last 24 hours, including charging. The small chart scales to the observed range. The detail chart spans 0–100%. Gaps between samples are estimates. No background polling or wake alarm is added.
-- **Timer** uses KOReader's Read timer plugin. **Games** includes Mini Sudoku, Lanterns and Crest Pairs.
+Nagi leaves your device’s sleep, Wi-Fi and CPU settings alone. [How the modes work](docs/guide.md#power-and-battery)
 
-## Restore your setup
+## Performance
 
-Turn off **Nagi reading bars** to restore the saved header and footer preferences. This also reverts edits made to those preferences while the preset was active. Turn off **Open Nagi at startup** before removing the plugin. Exit KOReader and move `nagi.koplugin` out of the plugins folder. Settings and game progress remain on the device.
+With 2,000 generated EPUBs, Nagi 3.5 reached its first screen **23% sooner than Nagi 3.4**. It waits to build the native file list until you need it.
 
-## Privacy and testing
+| Interface | First screen | Library ready | Live Lua heap |
+| --- | ---: | ---: | ---: |
+| Stock KOReader | 434 ms | 617 ms | 11.46 MiB |
+| CyberUI 1.6.2 | 342 ms | 442 ms | 10.79 MiB |
+| Nagi 3.4 | 452 ms | 488 ms | 11.43 MiB |
+| **Nagi 3.5** | **348 ms** | **398 ms** | **9.01 MiB** |
 
-Reading totals come from a local, query-only SQLite connection. Nagi stores up to 336 timestamped battery readings for up to seven days, pruned when new readings arrive. Charts stay on the device. Optional search integrations use their own plugins.
+Medians from nine emulator launches per configuration after setup. Both times start at launch. Each interface opens its own screens, and the timing differences with CyberUI fall within the study’s noise threshold. These tests don’t measure Kindle battery life. [Full results, samples and reproduction steps](benchmark/README.md)
 
-Targeted at portrait and landscape Kindle displays with KOReader v2026.07.2. Lua tests ran on a Kindle with simulated UI events. Physical touchscreen layout and other firmware versions remain unverified.
+## Help and development
 
-## Verify a change
+Nagi targets Kindle with KOReader v2026.07.2. Tests cover Lua on a Kindle and navigation in the desktop emulator. Physical touch targets and other firmware versions still need verification.
 
-[![Verify Nagi](https://github.com/someshfengde/nagi-koreader/actions/workflows/verify.yml/badge.svg)](https://github.com/someshfengde/nagi-koreader/actions/workflows/verify.yml)
+[User guide](docs/guide.md) · [Report a bug](https://github.com/someshfengde/nagi-koreader/issues/new?template=bug.yml) · [Suggest a feature](https://github.com/someshfengde/nagi-koreader/issues/new?template=feature.yml) · [Build and test](CONTRIBUTING.md)
 
-Run this from the repository root with Python 3.9+ and LuaJIT, Lua 5.1, or uv installed.
-
-```sh
-python3 verify.py
-```
-
-The command runs the test suite and builds `dist/nagi.koplugin.zip` only after it passes. Set `LUA` to choose an interpreter. If only uv is available, the first run downloads Lupa for Lua 5.1. No Kindle, account or personal data is needed.
-
-- GitHub Actions runs Lua 5.1 and LuaJIT on pushes and pull requests. Use **Actions → Verify Nagi → Run workflow** to retest manually.
-- Tests exercise the dashboard, reading preset and restore, page swipes, timer, games, suspend and resume, database errors and battery sample limits. They check the weekly line at six screen sizes using simulated paint calls, including clock alignment and touch targets after rotation.
-- When changing a control, update the tap tests in `tests/smoke.lua`. When adding a runtime file, include it in `FILES` in `verify.py`. The ZIP check rejects unexpected entries.
-- Before releasing, check physical touch targets, e-ink refresh and font fit on a Kindle. Open an EPUB, turn a page, resume from sleep and confirm that the dashboard still opens.
+Built for [KOReader](https://github.com/koreader/koreader). Thanks to [CyberUI](https://github.com/EmirErtorer/CyberUI.koplugin) for inspiration and [kindle_benchmark](https://github.com/d1-m4ss/kindle_benchmark) for the comparison harness.
