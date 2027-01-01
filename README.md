@@ -2,13 +2,17 @@
 
 A Kindle dashboard with a four-book shelf, a reading timer, and a week of reading activity. An optional reading preset puts the book title, clock and battery at the top of the page, with a thin progress line, chapter, page count and percentage at the bottom.
 
-[Download Nagi 3.4](https://github.com/someshfengde/nagi-koreader/releases/latest/download/nagi.koplugin.zip) · [Release notes](https://github.com/someshfengde/nagi-koreader/releases/latest)
+[Download Nagi 3.5](https://github.com/someshfengde/nagi-koreader/releases/latest/download/nagi.koplugin.zip) · [Release notes](https://github.com/someshfengde/nagi-koreader/releases/latest)
 
 <img src="docs/home.png" width="46%" alt="Home with a book in progress, four covers, reading minutes and a battery trend"> <img src="docs/stats.png" width="46%" alt="Seven days of reading minutes and battery readings from the last 24 hours">
 
 <img src="docs/landscape.png" width="93%" alt="Landscape dashboard with titles beside the covers and a centered clock">
 
 *Simulated displays using sample data. Fonts and spacing vary by device.*
+
+## Performance
+
+[See the comparison with stock KOReader and CyberUI](benchmark/README.md) for measured launch times, memory use, the two synthetic libraries and reproduction steps. Nagi works without SimpleUI. Its optional dashboard delays building the hidden KOReader file list until you need it. **Library → Files** opens the native browser.
 
 ## Install
 

@@ -281,3 +281,90 @@ assert(panel.coverStep and queued[panel.coverStep]<.05)
 panel:onCloseWidget()
 assert(next(queued)==nil)
 print("Mode switching, suspend, cancellation, timer precision and resource cleanup passed")
+
+-- Start without a second UI. The plugin must never restore a removed target.
+package.loaded["infra/sui_config"]=nil
+values.nagi_previous_start="homescreen_simpleui"
+values.nagi_start=true
+values.nagi_power_mode="balanced"
+local fs=package.loaded["libs/libkoreader-lfs"]
+local scan=fs.dir
+fs.dir=function()error("duplicate directory scan")end
+fm.file_chooser.path=root
+fm.file_chooser.item_table={
+    {path=root.."/Old.epub",attr={modification=10},is_file=true,opened=false},
+    {path=root.."/Test.epub",attr={modification=40},is_file=true},
+    {path=root.."/New.epub",attr={modification=30},is_file=true},
+    {path=root.."/.hidden.pdf",attr={modification=50},is_file=true},
+    {path=root.."/directory"},
+}
+n=plugin:new{ui=fm}
+n:addToMainMenu(menu)
+assert(#panel.files==2 and panel.files[1].path==root.."/New.epub")
+assert(fm.file_chooser.item_table[1].path==root.."/Old.epub")
+local pending=assert(panel.weekTask)
+assert(panel.weekPending and not panel.week.ready)
+panel:onSuspend()
+assert(not next(queued))
+pending()
+assert(panel.weekPending)
+panel:onResume()
+local cacheHits=0
+requests=0
+package.loaded.bookinfomanager={getBookInfo=function(_,path,cover)
+    assert(cover)
+    cacheHits=cacheHits+1
+    return {cover_bb=image(120,160)}
+end}
+package.loaded.docsettings={findCustomCoverFile=function(_,path)return path==root.."/New.epub" end}
+while panel.coverStep do
+    local nextCover=panel.coverStep
+    queued[nextCover]=nil
+    nextCover()
+end
+assert(cacheHits==2 and requests==1,"prefer cached thumbnails except custom covers")
+panel:onCloseWidget()
+menu.nagi_default.callback()
+assert(values.start_with=="filemanager")
+fs.dir=scan
+fm.file_chooser.show_filter={status={}}
+menu.nagi_default.callback()
+n=plugin:new{ui=fm}
+assert(#panel.files==8,"filtered file manager must fall back to disk")
+panel:onCloseWidget()
+print("Standalone startup, deferred statistics, file list reuse and custom covers passed")
+
+-- Deferral is local to one covered browser, never other folder choosers.
+local refreshed,painted=0,0
+local chooser={}
+function chooser:refreshPath() refreshed=refreshed+1 end
+function chooser:paintTo() painted=painted+1 end
+package.loaded["ui/widget/filechooser"]=chooser
+local refresh=chooser.refreshPath
+local function setup(self)
+    self.file_chooser=setmetatable({name="filemanager",ui=self,path=root},{__index=chooser})
+    self.file_chooser:refreshPath()
+end
+local function newManager(layout)
+    local manager={menu=fm.menu,setupLayout=layout}
+    plugin:new{ui=manager}
+    return manager
+end
+local manager=newManager(setup)
+manager:setupLayout()
+assert(manager.setupLayout==setup and chooser.refreshPath==refresh and refreshed==0)
+manager.file_chooser:paintTo()
+manager.file_chooser:paintTo()
+assert(refreshed==1 and painted==2)
+manager=newManager(setup)
+manager:setupLayout()
+manager.file_chooser:refreshPath()
+manager.file_chooser:paintTo()
+assert(refreshed==2 and painted==3)
+manager=newManager(function()error("test layout error")end)
+assert(not pcall(manager.setupLayout,manager) and chooser.refreshPath==refresh)
+values.nagi_start=false
+manager=newManager(setup)
+manager:setupLayout()
+assert(refreshed==3)
+print("Stock browser restoration on reveal, refresh, disabled startup and failure passed")

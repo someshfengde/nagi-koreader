@@ -290,9 +290,10 @@ local function midnight(days)
     t.day,t.hour,t.min,t.sec,t.isdst=t.day+days,0,0,0,nil
     return os.time(t)
 end
-function Insights.week()
+function Insights.week(empty)
     local week={total=0}
     for i=1,7 do week[i]={start=midnight(i-7),seconds=0} end
+    if empty then return week end
     local db
     local ok=pcall(function()
         local file=require("datastorage"):getSettingsDir().."/statistics.sqlite3"
@@ -721,11 +722,11 @@ local function resolve(path)
     local name=path:match("([^/]+)$")
     if name and lfs.attributes(root.."/"..name,"mode")=="file" then return root.."/"..name end
 end
-local function book(path)
+local function book(path,opened)
     local title=path:match("([^/]+)$"):gsub("%.[^%.]+$",""):gsub("_"," ")
     local b={path=path,title=title}
     pcall(function()
-        if List.hasBookBeenOpened(path) then
+        if opened==true or (opened==nil and List.hasBookBeenOpened(path)) then
             local doc=List.getDocSettings(path)
             local props=doc:readSetting("doc_props") or {}
             b.title=props.title or b.title
@@ -785,9 +786,10 @@ function Panel:go(where)
     self:pauseRound()
     self:save()
     self:cancelCovers()
+    self:cancelWeek()
     if where=="home" and self.week and self.week[7].start~=midnight(0) then self.week=Insights.week() end
     self.mode=where
-    if where=="home" then self:loadCovers() end
+    if where=="home" then self:loadCovers(); self:loadWeek() end
     self.round=nil
     self.paused=nil
     self.confirm=nil
@@ -815,6 +817,7 @@ function Panel:onSetDimensions(d)
     end
 end
 function Panel:onSuspend()
+    self:cancelWeek()
     self.suspended=true
     self:cancelCovers()
     Insights.sample()
@@ -824,6 +827,7 @@ function Panel:onSuspend()
 end
 function Panel:onResume()
     self.suspended=false
+    self.weekPending=false
     if not self.week or not self.week.ready or self.week[7].start~=midnight(0) then self.week=Insights.week() end
     self:loadCovers()
     self.charge=Insights.sample()
@@ -899,7 +903,7 @@ function Panel:setPage(page)
         for j=#self.cache,1,-1 do
             if self.cache[j].path==path then cached=table.remove(self.cache,j); break end
         end
-        self.shelf[#self.shelf+1]=cached or book(path)
+        self.shelf[#self.shelf+1]=cached or book(path,self.files[i].opened)
     end
     for _,b in ipairs(previous) do self.cache[#self.cache+1]=b end
     while #self.cache>modes[self.power].keep do release(table.remove(self.cache,1)) end
@@ -916,20 +920,68 @@ function Panel:onNagiSwipe(_,ev)
     elseif ev.direction=="east" then self:onBack() end
     return true
 end
+-- Use the already-enumerated stock folder when it is complete. Never sort
+-- or modify FileChooser's table, which also contains parent and folder rows.
+local formats={epub=true,mobi=true,pdf=true}
+local function supported(name)
+    return name:sub(1,1)~="." and formats[name:lower():match("%.([a-z0-9]+)$")]
+end
+local function fromChooser(chooser,current)
+    if not chooser or chooser.path~=root or chooser.show_flat_view or
+       (chooser.show_filter and chooser.show_filter.status) or
+       type(chooser.item_table)~="table" or #chooser.item_table==0 then return end
+    local files={}
+    local prefix=root.."/"
+    for _,item in ipairs(chooser.item_table) do
+        if item.is_file then
+            local path=item.path
+            if not path or path:sub(1,#prefix)~=prefix then return end
+            local name=path:sub(#prefix+1)
+            if name:find("/",1,true) then return end
+            if path~=current and supported(name) then
+                if not item.attr or not item.attr.modification then return end
+                files[#files+1]={path=path,stamp=item.attr.modification,opened=item.opened}
+            end
+        end
+    end
+    return files
+end
+function Panel:cancelWeek()
+    if self.weekTask then UI:unschedule(self.weekTask); self.weekTask=nil end
+end
+function Panel:loadWeek()
+    if not self.weekPending or self.weekTask or self.suspended or self.closed then return end
+    local function fetch()
+        if self.weekTask~=fetch then return end
+        self.weekTask=nil
+        if self.closed or self.suspended or self.mode~="home" then return end
+        self.week=Insights.week()
+        self.weekPending=false
+        if self.week.ready and not self.coverStep then
+            local h=self.dimen.h
+            UI:setDirty(self,"ui",Geom:new{x=0,y=floor(h*.766),w=self.dimen.w,h=math.ceil(h*.094)})
+        end
+    end
+    self.weekTask=fetch
+    UI:scheduleIn(.035,fetch)
+end
 function Panel:prepare()
-    self.week=Insights.week()
+    self.week=Insights.week(true)
+    self.weekPending=true
     self.charge=Insights.sample()
     self.battery_at=os.time()
     local current=resolve(G_reader_settings:readSetting("lastfile"))
-    local files={}
-    if lfs.attributes(root,"mode")=="directory" then
-        for f in lfs.dir(root) do
-            local ext=f:lower():match("%.([a-z0-9]+)$")
-            if f:sub(1,1)~="." and (ext=="epub" or ext=="mobi" or ext=="pdf") then
-                local path=root.."/"..f
-                local attr=lfs.attributes(path)
-                if attr and attr.mode=="file" and path~=current then
-                    files[#files+1]={path=path,stamp=attr.modification}
+    local files=fromChooser(self.owner.ui.file_chooser,current)
+    if not files then
+        files={}
+        if lfs.attributes(root,"mode")=="directory" then
+            for f in lfs.dir(root) do
+                if supported(f) then
+                    local path=root.."/"..f
+                    local attr=lfs.attributes(path)
+                    if attr and attr.mode=="file" and path~=current then
+                        files[#files+1]={path=path,stamp=attr.modification}
+                    end
                 end
             end
         end
@@ -942,6 +994,17 @@ function Panel:prepare()
     self.pages=math.max(1,math.ceil(#files/4))
     if current then self.current=book(current) end
     self:setPage(1)
+end
+-- Reuse CoverBrowser's decoded thumbnail when available. KOReader owns
+-- the DB, and each lookup returns a fresh buffer for the caller to scale.
+local function thumbnail(path)
+    local manager=package.loaded.bookinfomanager
+    if type(manager)~="table" or not manager.getBookInfo then return end
+    local doc=package.loaded.docsettings
+    if type(doc)=="table" and doc.findCustomCoverFile and doc:findCustomCoverFile(path) then return end
+    local info=manager:getBookInfo(path,true)
+    if info and not info.ignore_cover then return info.cover_bb end
+    if info and info.cover_bb then info.cover_bb:free() end
 end
 function Panel:loadCovers()
     self:cancelCovers()
@@ -959,7 +1022,8 @@ function Panel:loadCovers()
         local b=table.remove(queue,1)
         b.tried=true
         local ok,err=pcall(function()
-            local raw=self.owner.ui.bookinfo:getCoverImage(nil,b.path)
+            local found,raw=pcall(thumbnail,b.path)
+            if not found or not raw then raw=self.owner.ui.bookinfo:getCoverImage(nil,b.path) end
             if raw then
                 local w,h=raw:getWidth(),raw:getHeight()
                 local sw,sh=self.dimen.w,self.dimen.h
@@ -1136,7 +1200,7 @@ function Panel:paintTo(bb)
             if file then
                 local y=(.136+(i-1)*.09)*h
                 if not self.listRows or self.listRows.page~=self.listPage then self.listRows={page=self.listPage} end
-                self.listRows[i]=self.listRows[i] or book(file.path)
+                self.listRows[i]=self.listRows[i] or book(file.path,file.opened)
                 local b=self.listRows[i]
                 label(b.title,m,y+.043*h,18,nil,span-w*.14,ink,serif)
                 label(b.progress and (floor(b.progress*100+.5).."%") or file.path:match("%.([^%.]+)$"):upper(),right,y+.043*h,13,"right",w*.14,gray(95))
@@ -1266,6 +1330,7 @@ function Panel:onNagiTap(_,ev)
         rt:unschedule(); rt.last_interval_time=0
     elseif id=="tools" or id=="settings" then fm.menu:onShowMenu(id=="tools" and 3 or 2)
     elseif id=="stats" or id=="insights" then
+        self.weekPending=false
         self.week=Insights.week()
         self.charge=Insights.sample()
         self:go("insights")
@@ -1328,7 +1393,7 @@ function Nagi:open()
     end
     self.panel=panel
     UI:show(panel)
-    panel:loadCovers(); panel:arm()
+    panel:loadCovers(); panel:loadWeek(); panel:arm()
 end
 -- Enable the native header for this view without changing the book's saved switch.
 function Nagi:onReadSettings()
@@ -1348,11 +1413,51 @@ function Nagi:onPageUpdate()
 end
 function Nagi:onSuspend() Insights.sample() end
 function Nagi:onResume() Insights.sample() end
+-- Only the initial FileManager instance beneath an automatic dashboard can
+-- skip building its list. Restore the class before setupLayout returns, even
+-- on errors. A real refresh or first paint consumes the deferral exactly once.
+local function postponeBrowser(fm)
+    local chooser=package.loaded["ui/widget/filechooser"]
+    if type(chooser)~="table" or not chooser.refreshPath or not chooser.paintTo or
+       not fm.setupLayout or fm.file_chooser or fm.selected_files or
+       package.loaded["infra/sui_config"] or chooser.show_flat_view then return end
+    local layout=fm.setupLayout
+    local ownLayout=rawget(fm,"setupLayout")
+    fm.setupLayout=function(manager,...)
+        manager.setupLayout=ownLayout
+        local refresh=chooser.refreshPath
+        local ownRefresh=rawget(chooser,"refreshPath")
+        local deferred=false
+        chooser.refreshPath=function(view,...)
+            if deferred or view.ui~=manager or view.name~="filemanager" or
+               view.path~=root then return refresh(view,...) end
+            deferred=true
+            local function restore()
+                view.refreshPath=nil
+                view.paintTo=nil
+            end
+            view.refreshPath=function(browser,...)
+                restore()
+                return browser:refreshPath(...)
+            end
+            view.paintTo=function(browser,...)
+                restore()
+                browser:refreshPath()
+                return browser:paintTo(...)
+            end
+        end
+        local ok,result=pcall(layout,manager,...)
+        chooser.refreshPath=ownRefresh
+        if not ok then error(result) end
+        return result
+    end
+end
 function Nagi:init()
     self.sampleInterval=modes[powerMode()].sample
     if self.ui.view then return end
     self.ui.menu:registerToMainMenu(self)
     if enabled() then
+        postponeBrowser(self.ui)
         local initial=G_reader_settings:readSetting("start_with","filemanager")
         if initial~="filemanager" then
             G_reader_settings:saveSetting("nagi_previous_start",initial)
@@ -1397,8 +1502,11 @@ function Nagi:addToMainMenu(items)
             if turn_on then
                 G_reader_settings:saveSetting("nagi_previous_start",G_reader_settings:readSetting("start_with","filemanager"))
             end
-            G_reader_settings:saveSetting("start_with",turn_on and "filemanager" or
-                G_reader_settings:readSetting("nagi_previous_start","filemanager"))
+            local previous=G_reader_settings:readSetting("nagi_previous_start","filemanager")
+            if previous=="homescreen_simpleui" and not package.loaded["infra/sui_config"] then
+                previous="filemanager"
+            end
+            G_reader_settings:saveSetting("start_with",turn_on and "filemanager" or previous)
         end}
 end
 return Nagi
