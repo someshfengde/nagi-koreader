@@ -1,0 +1,41 @@
+# Nagi for KOReader
+
+A Kindle dashboard with a four-book shelf, a reading timer, and a week of reading activity. An optional reading preset puts the book title, clock and battery at the top of the page, with a thin progress line, chapter, page count and percentage at the bottom.
+
+[Download Nagi 3.1](https://github.com/someshfengde/nagi-koreader/releases/latest/download/nagi.koplugin.zip) · [Release notes](https://github.com/someshfengde/nagi-koreader/releases/latest)
+
+<img src="docs/home.png" width="46%" alt="Home with a book in progress, four covers, reading minutes and a battery trend"> <img src="docs/stats.png" width="46%" alt="Seven days of reading minutes and battery readings from the last 24 hours">
+
+*Simulated portrait displays using sample data. Fonts and spacing vary by device.*
+
+## Install
+
+1. Start with a Kindle that already runs KOReader. Exit KOReader and connect the Kindle over USB.
+2. Extract the release ZIP. Copy the entire `nagi.koplugin` folder into `koreader/plugins/` on the Kindle. Check that `koreader/plugins/nagi.koplugin/main.lua` exists. For upgrades, move the previous folder outside `plugins` first.
+3. Eject the Kindle, start KOReader and open **Tools → Nagi** from the file browser. Check Plugin management if the entry is missing.
+
+The dashboard and reading bars are separate choices. From the file browser's Tools menu, choose **Open Nagi at startup**, **Nagi greeting** or **Nagi reading bars**. The bars take effect the next time you open a book. The header targets paginated, reflowable books such as EPUB. PDFs keep their own page layout. The clock updates with page redraws.
+
+## Using Nagi
+
+- Tap the current book to continue. Swipe across the shelf to change pages. Nagi lists EPUB, MOBI and PDF files directly in KOReader's home folder, newest first. If there is no configured folder it tries `/mnt/us/Books`, then `/mnt/us/documents`. Use **Library → Files** for other folders.
+- Tap the chart strip or **Stats**. The bars show minutes by local day from the Reading statistics plugin. Sessions count toward the day each page record started. Unsaved reading time may appear after closing the book.
+- The battery chart connects observed levels over the last 24 hours, including charging. The small chart scales to the observed range. The detail chart spans 0–100%. Gaps between samples are estimates. No background polling or wake alarm is added.
+- **Timer** uses KOReader's Read timer plugin. **Games** includes Mini Sudoku, Lanterns and Crest Pairs.
+
+## Restore your setup
+
+Turn off **Nagi reading bars** to restore the saved header and footer preferences. This also reverts edits made to those preferences while the preset was active. Turn off **Open Nagi at startup** before removing the plugin. Exit KOReader and move `nagi.koplugin` out of the plugins folder. Settings and game progress remain on the device.
+
+## Privacy and testing
+
+Reading totals come from a local, query-only SQLite connection. Nagi stores up to 336 timestamped battery readings for up to seven days, pruned when new readings arrive. Charts stay on the device. Optional search integrations use their own plugins.
+
+Targeted at portrait Kindle displays with KOReader v2026.07.2. Lua tests ran on a Kindle with simulated UI events. Physical touchscreen layout and other firmware versions remain unverified.
+
+To run the smoke test from the repository root with Lua 5.1 or LuaJIT, run
+
+```sh
+cd nagi.koplugin
+luajit ../tests/smoke.lua
+```

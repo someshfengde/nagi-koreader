@@ -1,0 +1,99 @@
+local base={}
+function base:extend(t) return setmetatable(t,{__index=self}) end
+function base:new(t) local v=self:extend(t); if v.init then v:init() end; return v end
+for _,k in ipairs{"ui/widget/container/widgetcontainer","ui/widget/container/inputcontainer","ui/geometry","ui/gesturerange"} do package.loaded[k]=base end
+local panel,action
+local nop=function() end
+local function now(_,cb) cb() end
+package.loaded["ui/uimanager"]={show=function(_,v)panel=v end,setDirty=nop,close=function(_,p)p:onCloseWidget()end,nextTick=now,scheduleIn=function(_,d,cb) if d<1 then cb() end end,unschedule=nop,getTopmostVisibleWidget=function()return panel end}
+package.loaded["device"]={getPowerDevice=function()return {getCapacity=function()return 83 end}end,screen={getWidth=function()return 1236 end,getHeight=function()return 1648 end}}
+package.loaded["ui/font"]={getFace=nop}
+local labels={}
+package.loaded["ui/widget/textwidget"]=base:extend{paintTo=function(o)labels[o.text]=true end,free=nop,getSize=function()return {w=60,h=60} end}
+package.loaded["ffi/blitbuffer"]={Color8=nop}
+package.loaded["ui/event"]={new=function()return {} end}
+local values={nagi_start=true,footer={},lastfile="/mnt/us/Test.epub",start_with="homescreen_simpleui"}
+local function read(_,k,def)if values[k]==nil then return def end;return values[k]end
+G_reader_settings={delSetting=function(_,k)values[k]=nil end,readSetting=read,saveSetting=function(_,k,v)values[k]=v end}
+local root="/mnt/us/Books"
+package.loaded["libs/libkoreader-lfs"]={attributes=function(p,k)
+ if p==root then return "directory" end
+ if p:find(root,1,true) then if k then return "file" end;return {mode="file",modification=2} end
+end,dir=function() local i=0;return function()i=i+1;return ({"A.epub","B.epub","C.epub","D.epub","Test.epub","E.epub","F.epub","G.epub","H.epub",".foo.pdf"})[i] end end}
+package.loaded["ui/widget/booklist"]={hasBookBeenOpened=function()return true end,getDocSettings=function()return {readSetting=function(_,k)if k=="percent_finished" then return .72 end;return {title="Test title",authors="A. Reader"} end}end}
+local function image(w,h)return {getWidth=function()return w end,getHeight=function()return h end,free=nop}end
+package.loaded["ui/renderimage"]={scaleBlitBuffer=function(_,b,w,h)return image(w,h) end}
+local fm={menu={registerToMainMenu=nop,onShowMenu=function(_,n)action=n end},bookinfo={getCoverImage=function()return image(600,900)end},file_chooser={changeToPath=function(_,p)action=p end},openFile=function(_,p)action=p end,statistics={onShowReaderProgress=function()action="stats" end},filesearcher={onShowFileSearch=function()action="search"end}}
+local clock=0
+local epoch=os.time
+os.time=function(t) if t then return epoch(t) end return clock end
+local target="homescreen"
+package.loaded["infra/sui_config"]={getBookCloseTarget=function()return target end,setBookCloseTarget=function(t)target=t end}
+fm.readtimer={scheduled=function(t)return t.stop~=nil end,remaining=function(t)return t.stop-clock end,unschedule=function(t)t.stop=nil end,rescheduleIn=function(t,d)t.stop=clock+d end}
+local plugin=dofile("main.lua")
+local n=plugin:new{ui=fm}
+local menu={}
+n:addToMainMenu(menu)
+assert(panel and values.start_with=="filemanager" and #panel.shelf==4)
+local function draw() panel:paintTo({paintRect=nop,blitFrom=nop}) end
+local function tap(id)
+ for _,t in ipairs(panel.targets) do if t[5]==id then
+ panel:onNagiTap(nil,{pos={x=(t[1]+t[3])/2,y=(t[2]+t[4])/2}}); if not panel.closed then draw() end;return end end
+ error(tostring(id))
+end
+
+draw()
+assert(target=="library")
+assert(labels["72%"] and labels["83%"] and labels["Test title"])
+tap("timer");tap("min15");tap("more");tap("less");tap("start")
+clock=100;panel.tick();draw();assert(labels["13:20"])
+tap("back");tap("timer");tap("stop");tap("back")
+assert(not fm.readtimer:scheduled())
+tap("nextpage");assert(panel.page==2);panel:onNagiSwipe(nil,{direction="east"});draw();assert(panel.page==1)
+local query_only=false
+package.loaded["datastorage"]={getSettingsDir=function() return root end}
+package.loaded["lua-ljsqlite3/init"]={open=function()return {
+ exec=function(_,sql)query_only=sql=="PRAGMA query_only=ON" end,
+ rowexec=function()assert(query_only);return 120 end,close=nop}end}
+tap("stats");assert(panel.mode=="insights" and panel.week.total==840);tap("details");assert(action=="stats");tap("back")
+local old=values.footer
+menu.nagi_reading.callback()
+assert(values.footer.dynamic_filler and values.cre_header_title==1 and values.cre_header_author==0)
+local reader=plugin:new{ui={view={view_mode="page"},rolling={},document={configurable={status_line=1}},
+ handleEvent=function(_,ev) action="header" end}}
+reader:onReadSettings()
+assert(action=="header" and reader.ui.document.configurable.status_line==1)
+menu.nagi_reading.callback()
+assert(values.footer==old and values.cre_header_title==nil)
+tap("books");panel:onNagiSwipe(nil,{direction="west"});assert(panel.listPage==2)
+panel:onNagiSwipe(nil,{direction="east"});assert(panel.listPage==1)
+tap("nextlist");tap("prevlist");tap("back")
+tap("search");tap("surprise");tap("back")
+tap("play");tap("sudoku")
+clock=120;draw();assert(labels["00:20"]);tap("pause");clock=150;assert(panel:elapsed()==20);tap("pause")
+for k=1,30 do
+ local p=panel.round
+ for i=1,16 do if not p.fixed[i] then tap(i);tap(p.answer[i]+16) end end
+ assert(p.finished);tap("new")
+end
+tap("back");assert(panel.mode=="games")
+tap("lights");tap("g:hint")
+while not panel.round.finished do
+ tap("g:hint");tap("g:"..panel.round.hint)
+end
+tap("home");assert(panel.mode=="home")
+tap("play");tap("pairs")
+local q={}
+for i,v in ipairs(panel.round.tiles) do
+ if q[v] then tap("g:"..q[v]);tap("g:"..i) else q[v]=i end
+end
+assert(panel.round.finished and panel.record.wins==32)
+panel:onBack();panel:onBack();panel:onSetDimensions();draw();assert(not panel.closed and panel.mode=="home")
+tap("play");tap("pairs");tap("g:1");panel:onSuspend();panel:onResume();panel:onBack();panel:onBack();draw()
+for id,want in pairs({resume=root.."/Test.epub",shelf1=root.."/A.epub",shelf4=root.."/D.epub",settings=2,tools=3}) do
+ action=nil;tap(id);assert(action==want,id)
+ if panel.closed then n=plugin:new{ui=fm};n:addToMainMenu(menu);draw() end
+end
+menu.nagi_default.callback();assert(values.start_with=="homescreen_simpleui" and target=="homescreen")
+menu.nagi_default.callback();assert(values.start_with=="filemanager" and target=="library")
+print("Navigation, relaunch, timer, bookshelf, 32 rounds, pause, sleep, back and restore passed")
