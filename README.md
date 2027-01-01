@@ -2,7 +2,7 @@
 
 A Kindle dashboard with a four-book shelf, a reading timer, and a week of reading activity. An optional reading preset puts the book title, clock and battery at the top of the page, with a thin progress line, chapter, page count and percentage at the bottom.
 
-[Download Nagi 3.3](https://github.com/someshfengde/nagi-koreader/releases/latest/download/nagi.koplugin.zip) · [Release notes](https://github.com/someshfengde/nagi-koreader/releases/latest)
+[Download Nagi 3.4](https://github.com/someshfengde/nagi-koreader/releases/latest/download/nagi.koplugin.zip) · [Release notes](https://github.com/someshfengde/nagi-koreader/releases/latest)
 
 <img src="docs/home.png" width="46%" alt="Home with a book in progress, four covers, reading minutes and a battery trend"> <img src="docs/stats.png" width="46%" alt="Seven days of reading minutes and battery readings from the last 24 hours">
 
@@ -17,6 +17,30 @@ A Kindle dashboard with a four-book shelf, a reading timer, and a week of readin
 3. Eject the Kindle, start KOReader and open **Tools → Nagi** from the file browser. Check Plugin management if the entry is missing.
 
 The dashboard and reading bars are separate choices. From the file browser's Tools menu, choose **Open Nagi at startup**, **Nagi greeting** or **Nagi reading bars**. The bars take effect the next time you open a book. The header targets paginated, reflowable books such as EPUB. PDFs keep their own page layout. The clock updates with page redraws.
+
+## Power modes
+
+Tap the **battery percentage** on the dashboard or open **Tools → Nagi power mode** from the file browser. The selection is saved locally. Balanced is the default.
+
+| Mode | Covers kept beyond the visible shelf | When to use it |
+| --- | --- | --- |
+| Balanced | Up to 4 | Everyday reading and switching between two shelves |
+| Power save | None. Uses text covers throughout | Long reading sessions, low battery or low memory |
+| Performance | Up to 12 | Frequent browsing with more memory available |
+
+Performance schedules the first visible cover after 15 ms and spaces subsequent requests by 15 ms. Balanced waits 100 ms and spaces requests by 55 ms, giving you more time to swipe past a shelf. These are scheduling delays. Actual image load times vary.
+
+Power save refreshes the idle clock on interaction. The reading timer and active games still track time. During page turns the battery sampling interval increases from five to fifteen minutes. All modes cancel queued covers when leaving home or suspending and release thumbnails on rotation or close. Nagi does not change CPU frequencies, Wi-Fi, SSH or system sleep settings.
+
+<img src="docs/power.png" width="35%" alt="Mode selection with Balanced active">
+
+### How to check performance
+
+The test suite counts cover requests on a 16-book fixture. It starts on shelf 1, visits 2, 3 and 4, then returns through 3, 2 and 1. It excludes the current book. The uncached algorithm needs 28 requests. The limits are 24 for Balanced, 16 for Performance and zero for Power save. Tests also check for pending work during suspend and double releases. These are work counts, not measurements of battery life.
+
+For a battery comparison, use the same brightness, connection state, book and reading duration in each mode. Start unplugged and compare several sessions. Keep suspended time separate from active reading. The battery graph includes charging and can have long gaps.
+
+The [KOReader UI benchmark](https://github.com/d1-m4ss/kindle_benchmark) informed the separation of startup, navigation and memory costs. Its emulator results do not measure Nagi on Kindle hardware.
 
 ## Using Nagi
 

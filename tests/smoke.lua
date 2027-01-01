@@ -54,7 +54,7 @@ local query_only=false
 package.loaded["datastorage"]={getSettingsDir=function() return root end}
 package.loaded["lua-ljsqlite3/init"]={open=function()return {
  exec=function(_,sql)query_only=sql=="PRAGMA query_only=ON" end,
- rowexec=function()assert(query_only);return 120 end,close=nop}end}
+ rowexec=function()assert(query_only);return 120,120,120,120,120,120,120 end,close=nop}end}
 tap("stats");assert(panel.mode=="insights" and panel.week.total==840);tap("details");assert(action=="stats");tap("back")
 local old=values.footer
 menu.nagi_reading.callback()
@@ -166,6 +166,7 @@ package.loaded["lua-ljsqlite3/init"].open=function()
     return {exec=nop,rowexec=function()error("missing statistics table")end,
         close=function()closed=true end}
 end
+panel.week=nil
 panel:onResume()
 assert(closed and not panel.week.ready,"must close DB on failed query")
 local history={}
@@ -213,3 +214,70 @@ for _,size in ipairs({{1648,1236},{600,800},{800,600},{1236,1648}}) do
     tap("stats");assert(panel.mode=="insights");tap("back")
 end
 print("Clock alignment, charge boundaries, rotation and touch regions passed")
+
+-- Synchronous cover requests let us count work separately from device speed.
+local ui=package.loaded["ui/uimanager"]
+local requests,freed,queued=0,0,{}
+fm.bookinfo.getCoverImage=function()
+    requests=requests+1
+    return image(600,900)
+end
+package.loaded["ui/renderimage"].scaleBlitBuffer=function(_,raw,w,h)
+    local scaled=image(w,h)
+    scaled.free=function(o)
+        assert(not o.released,"double release")
+        o.released=true
+        freed=freed+1
+    end
+    return scaled
+end
+local function deterministic()
+    ui.scheduleIn=function(_,delay,cb)
+        if delay<1 then cb() else queued[cb]=delay end
+    end
+end
+ui.unschedule=function(_,cb)queued[cb]=nil end
+deterministic()
+for _,case in ipairs({{"balanced",24,4},{"fast",16,12},{"saver",0,0}}) do
+    values.nagi_power_mode=case[1]
+    requests,freed,queued=0,0,{}
+    n=plugin:new{ui=fm}
+    panel.files={}
+    for i=1,16 do panel.files[i]={path=root.."/"..i..".epub"} end
+    panel.pages=4
+    panel:clearCovers()
+    panel.current=nil
+    panel.shelf={}
+    panel:setPage(1)
+    requests,freed=0,0
+    panel:loadCovers()
+    for _,dir in ipairs({1,1,1,-1,-1,-1}) do
+        panel:turn(dir)
+        assert(#panel.cache<=case[3],"cache budget")
+    end
+    assert(requests==case[2],"unexpected cover requests: "..requests)
+    assert((queued[panel.tick]==nil)==(case[1]=="saver"),"idle timer policy")
+    print(case[1].." shelf requests: "..requests)
+    panel:onCloseWidget()
+    assert(requests==freed and next(queued)==nil,"cover or timer leaked")
+end
+
+ui.scheduleIn=function(_,delay,cb) queued[cb]=delay end
+values.nagi_power_mode="unknown"
+n=plugin:new{ui=fm}
+assert(panel.power=="balanced")
+local stale=panel.coverStep
+panel:onSuspend()
+assert(next(queued)==nil,"work pending during suspend")
+stale()
+assert(requests==0,"stale cover decoded")
+panel:onResume()
+assert(panel.coverStep)
+draw();tap("power");tap("power_saver")
+assert(values.nagi_power_mode=="saver" and not panel.coverStep and not queued[panel.tick])
+tap("timer");tap("start");assert(queued[panel.tick]==1)
+tap("stop");tap("back");tap("power");tap("power_fast")
+assert(panel.coverStep and queued[panel.coverStep]<.05)
+panel:onCloseWidget()
+assert(next(queued)==nil)
+print("Mode switching, suspend, cancellation, timer precision and resource cleanup passed")

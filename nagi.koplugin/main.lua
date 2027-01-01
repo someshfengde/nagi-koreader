@@ -11,8 +11,20 @@ local Event = require("ui/event")
 local floor, min = math.floor, math.min
 local ink, paper = BB.COLOR_BLACK, BB.COLOR_WHITE
 local function gray(n) return BB.Color8(n) end
+-- Limits count off-screen thumbnails only. No changes to OS power policy.
+local modes={
+    balanced={name="Balanced",keep=4,first=.10,gap=.055,sample=300},
+    saver={name="Power save",keep=0,sample=900},
+    fast={name="Performance",keep=12,first=.015,gap=.015,sample=300},
+}
+local function powerMode()
+    local key=G_reader_settings:readSetting("nagi_power_mode","balanced")
+    return modes[key] and key or "balanced"
+end
 local Panel = Input:extend{ covers_fullscreen=true, stop_events_propagation=true }
 function Panel:init()
+    self.power=powerMode()
+    self.cache={}
     self.dimen = Geom:new{x=0,y=0,w=Screen:getWidth(),h=Screen:getHeight()}
     self.ges_events={ NagiSwipe={Gesture:new{ges="swipe",range=self.dimen}}, NagiTap={Gesture:new{ges="tap",range=self.dimen}} }
 end
@@ -287,10 +299,17 @@ function Insights.week()
         if lfs.attributes(file,"mode")~="file" then return end
         db=require("lua-ljsqlite3/init").open(file)
         db:exec("PRAGMA query_only=ON")
+        -- Build local midnight boundaries in Lua, including 23/25-hour days.
+        local cols={}
         for i,day in ipairs(week) do
             local stop=week[i+1] and week[i+1].start or midnight(1)
-            local sql=string.format("SELECT coalesce(sum(duration),0) FROM page_stat_data WHERE start_time >= %d AND start_time < %d",day.start,stop)
-            day.seconds=tonumber(db:rowexec(sql)) or 0
+            cols[i]=string.format("coalesce(sum(case when start_time >= %d and start_time < %d then duration end),0)",day.start,stop)
+        end
+        local sql="SELECT "..table.concat(cols,",")..
+            string.format(" FROM page_stat_data WHERE start_time >= %d AND start_time < %d",week[1].start,midnight(1))
+        local totals={db:rowexec(sql)}
+        for i,day in ipairs(week) do
+            day.seconds=assert(tonumber(totals[i]))
             week.total=week.total+day.seconds
         end
         week.ready=true
@@ -522,6 +541,7 @@ return function(self,c)
         end
         label(pct.."%",bx-scale*.012,status,15,"right",span*.21,ink)
     end
+    hit(right-.23*scale,0,.23*scale,h*.055,"power")
     local logo=scale*(wide and .078 or .099)
     local row=h*.091
     landscape(m,row-.29*logo,logo)
@@ -764,7 +784,10 @@ end
 function Panel:go(where)
     self:pauseRound()
     self:save()
+    self:cancelCovers()
+    if where=="home" and self.week and self.week[7].start~=midnight(0) then self.week=Insights.week() end
     self.mode=where
+    if where=="home" then self:loadCovers() end
     self.round=nil
     self.paused=nil
     self.confirm=nil
@@ -782,8 +805,7 @@ Panel.onSimpleUIToggleHomeLibrary=Panel.onSimpleUIGoHomescreen
 function Panel:onSetDimensions(d)
     local w,h=Screen:getWidth(),Screen:getHeight()
     if w~=self.dimen.w or h~=self.dimen.h then
-        if self.current and self.current.image then self.current.image:free(); self.current.image=nil end
-        if self.pages then self:setPage(self.page) end
+        self:clearCovers()
         self.targets={}
         self.dimen=Geom:new{x=0,y=0,w=w,h=h}
         self.ges_events.NagiTap[1]=Gesture:new{ges="tap",range=self.dimen}
@@ -793,37 +815,49 @@ function Panel:onSetDimensions(d)
     end
 end
 function Panel:onSuspend()
+    self.suspended=true
+    self:cancelCovers()
     Insights.sample()
     self:pauseRound()
     self:save()
     if self.tick then UI:unschedule(self.tick) end
 end
 function Panel:onResume()
-    self.week=Insights.week()
+    self.suspended=false
+    if not self.week or not self.week.ready or self.week[7].start~=midnight(0) then self.week=Insights.week() end
+    self:loadCovers()
     self.charge=Insights.sample()
     if self.round and not self.round.finished and not self.paused then self.began=os.time() end
     self:refresh()
 end
 function Panel:arm()
-    if self.closed then return end
+    if self.closed or self.suspended then return end
     if not self.tick then
         self.tick=function()
-            if self.closed then return end
+            if self.closed or self.suspended then return end
             if UI:getTopmostVisibleWidget()~=self then
-                UI:scheduleIn(5,self.tick)
+                UI:scheduleIn(60,self.tick)
                 return
             end
             local h,w=self.dimen.h,self.dimen.w
-            local y,dh=0,.15
-            if self.mode=="timer" then y,dh=0,.76 end
+            if self.mode=="home" and self.week and self.week[7] and self.week[7].start~=midnight(0) then
+                self.week=Insights.week()
+                self:refresh()
+                return
+            end
+            local y,dh=0,.135
+            if self.mode=="timer" then y,dh=0,remaining(self) and .49 or 1 end
             UI:setDirty(self,"ui",Geom:new{x=0,y=floor(y*h),w=w,h=math.ceil(dh*h)})
             self:arm()
         end
     end
     UI:unschedule(self.tick)
     local quick=self.began or (self.mode=="timer" and remaining(self))
+    if self.power=="saver" and not quick and not (self.mode=="home" and remaining(self)) then return end
     local delay=quick and 1 or 60-os.time()%60
-    if self.mode=="home" and remaining(self) then delay=min(delay,math.max(1,min(10,remaining(self)))) end
+    if self.mode=="home" and remaining(self) then
+        delay=min(delay,math.max(1,min(self.power=="saver" and 60 or 10,remaining(self))))
+    end
     UI:scheduleIn(delay,self.tick)
 end
 function Panel:refresh()
@@ -831,12 +865,44 @@ function Panel:refresh()
     UI:setDirty(self,"ui",self.dimen)
     self:arm()
 end
+local function release(b)
+    if b and b.image then b.image:free(); b.image=nil end
+end
+function Panel:cancelCovers()
+    if self.coverStep then UI:unschedule(self.coverStep); self.coverStep=nil end
+end
+function Panel:clearCovers()
+    self:cancelCovers()
+    release(self.current)
+    if self.current then self.current.tried=nil end
+    for _,b in ipairs(self.shelf or {}) do release(b); b.tried=nil end
+    for _,b in ipairs(self.cache) do release(b) end
+    self.cache={}
+end
+function Panel:setPower(key)
+    if not modes[key] or key==self.power then return end
+    self:clearCovers()
+    self.power=key
+    G_reader_settings:saveSetting("nagi_power_mode",key)
+    self:loadCovers()
+    self:refresh()
+end
 function Panel:setPage(page)
-    for _,b in ipairs(self.shelf or {}) do if b.image then b.image:free(); b.image=nil end end
+    self:cancelCovers()
+    local previous=self.shelf or {}
     self.page=(page-1)%self.pages+1
     self.shelf={}
     local start=(self.page-1)*4
-    for i=start+1,min(start+4,#self.files) do self.shelf[#self.shelf+1]=book(self.files[i].path) end
+    for i=start+1,min(start+4,#self.files) do
+        local path=self.files[i].path
+        local cached
+        for j=#self.cache,1,-1 do
+            if self.cache[j].path==path then cached=table.remove(self.cache,j); break end
+        end
+        self.shelf[#self.shelf+1]=cached or book(path)
+    end
+    for _,b in ipairs(previous) do self.cache[#self.cache+1]=b end
+    while #self.cache>modes[self.power].keep do release(table.remove(self.cache,1)) end
 end
 function Panel:turn(n)
     if self.pages>1 then self:setPage(self.page+n); self:loadCovers(); self:refresh() end
@@ -878,13 +944,20 @@ function Panel:prepare()
     self:setPage(1)
 end
 function Panel:loadCovers()
-    self.generation=(self.generation or 0)+1; local generation=self.generation; local queue={}
-    if self.current and not self.current.image then queue[1]=self.current end
-    for _,b in ipairs(self.shelf) do queue[#queue+1]=b end
+    self:cancelCovers()
+    if self.closed or self.suspended or self.mode~="home" or self.power=="saver" then return end
+    local policy=modes[self.power]
+    local queue={}
+    local function enqueue(b)
+        if b and not b.image and not b.tried then queue[#queue+1]=b end
+    end
+    enqueue(self.current)
+    for _,b in ipairs(self.shelf) do enqueue(b) end
+    if #queue==0 then return end
     local function step()
-        if self.closed or self.generation~=generation then return end
+        if self.coverStep~=step or self.closed or self.suspended or self.mode~="home" then return end
         local b=table.remove(queue,1)
-        if not b then return end
+        b.tried=true
         local ok,err=pcall(function()
             local raw=self.owner.ui.bookinfo:getCoverImage(nil,b.path)
             if raw then
@@ -899,18 +972,15 @@ function Panel:loadCovers()
             end
         end)
         if not ok then require("logger").warn("Nagi cover",err) end
-        if #queue>0 then UI:scheduleIn(.04,step)
-        elseif self.mode=="home" then self:refresh() end
+        if #queue>0 then UI:scheduleIn(policy.gap,step)
+        else self.coverStep=nil; self:refresh() end
     end
-    UI:scheduleIn(.08,step)
+    self.coverStep=step
+    UI:scheduleIn(policy.first,step)
 end
 function Panel:onCloseWidget()
     self.closed=true; self:onSuspend()
-    local function release(b)
-        if b and b.image then b.image:free(); b.image=nil end
-    end
-    release(self.current)
-    for _,b in ipairs(self.shelf or {}) do release(b) end
+    self:clearCovers()
     if self.owner.panel==self then self.owner.panel=nil end
 end
 function Panel:paintTo(bb)
@@ -934,7 +1004,7 @@ function Panel:paintTo(bb)
     end
     box(0,0,w,h,paper)
     local serif="NotoSerif-Regular.ttf"
-    if self.mode=="home" and (not self.battery_at or os.time()-self.battery_at>=60) then
+    if self.mode=="home" and (not self.battery_at or os.time()-self.battery_at>=(self.power=="saver" and 300 or 60)) then
         self.charge=Insights.sample()
         self.battery_at=os.time()
     end
@@ -986,6 +1056,18 @@ function Panel:paintTo(bb)
     if mode=="home" then
         if remain then ctx.focus=duration(remain) end
         Home(self,ctx)
+    elseif mode=="power" then
+        header("Power mode")
+        local hints={balanced="Keep one previous shelf in memory.",
+            saver="Text covers and clock updates on interaction.",
+            fast="Load sooner and keep three previous shelves."}
+        for i,key in ipairs({"balanced","saver","fast"}) do
+            local y=h*(.17+(i-1)*.236)
+            local active=self.power==key
+            button("power_"..key,modes[key].name..(active and "   •" or ""),m,y,span,h*.105,active)
+            label(hints[key],w/2,y+h*.149,15,"center",span,gray(75))
+        end
+        label("Timers and puzzles keep their timing.",w/2,h*.931,15,"center",span,gray(75))
     elseif mode=="insights" then
         header("Reading stats")
         Insights.paint(self,ctx,true)
@@ -1053,7 +1135,9 @@ function Panel:paintTo(bb)
             local file=self.files[index]
             if file then
                 local y=(.136+(i-1)*.09)*h
-                local b=book(file.path)
+                if not self.listRows or self.listRows.page~=self.listPage then self.listRows={page=self.listPage} end
+                self.listRows[i]=self.listRows[i] or book(file.path)
+                local b=self.listRows[i]
                 label(b.title,m,y+.043*h,18,nil,span-w*.14,ink,serif)
                 label(b.progress and (floor(b.progress*100+.5).."%") or file.path:match("%.([^%.]+)$"):upper(),right,y+.043*h,13,"right",w*.14,gray(95))
                 hit(0,y,w,.09*h,"open"..index)
@@ -1144,6 +1228,8 @@ function Panel:onNagiTap(_,ev)
             end
             if correct then self:finish() end
         end
+    elseif id=="power" then self:go("power")
+    elseif id:match("^power_") then self:setPower(id:sub(7)); self:go("home")
     elseif id=="home" then self:go("home")
     elseif id=="back" then return self:onBack()
     elseif id=="play" then self:go("games")
@@ -1255,7 +1341,7 @@ function Nagi:onReadSettings()
 end
 function Nagi:onPageUpdate()
     local now=os.time()
-    if not self.sampled or now-self.sampled>=300 then
+    if not self.sampled or now-self.sampled>=self.sampleInterval then
         self.sampled=now
         Insights.sample()
     end
@@ -1263,6 +1349,7 @@ end
 function Nagi:onSuspend() Insights.sample() end
 function Nagi:onResume() Insights.sample() end
 function Nagi:init()
+    self.sampleInterval=modes[powerMode()].sample
     if self.ui.view then return end
     self.ui.menu:registerToMainMenu(self)
     if enabled() then
@@ -1277,6 +1364,15 @@ function Nagi:init()
     end
 end
 function Nagi:addToMainMenu(items)
+    local choices={}
+    for _,key in ipairs({"balanced","saver","fast"}) do
+        choices[#choices+1]={text=modes[key].name,checked_func=function() return powerMode()==key end,
+            callback=function()
+                if self.panel then self.panel:setPower(key)
+                else G_reader_settings:saveSetting("nagi_power_mode",key) end
+            end}
+    end
+    items.nagi_power={text="Nagi power mode",sorting_hint="tools",sub_item_table=choices}
     items.nagi_reading={text="Nagi reading bars",sorting_hint="tools",
         checked_func=Profile.enabled,callback=Profile.toggle}
     items.nagi_personal={text="Nagi greeting",sorting_hint="tools",callback=function()
