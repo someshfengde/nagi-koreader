@@ -2,6 +2,12 @@
 
 [Download the latest plugin ZIP](https://github.com/someshfengde/nagi-koreader/releases/latest/download/nagi.koplugin.zip) · [Upgrade instructions](docs/guide.md#updating-or-removing-nagi)
 
+## [3.7.0](https://github.com/someshfengde/nagi-koreader/releases/tag/v3.7.0)
+
+- Outline Home and Menu in the reading bar so they stand apart from the chapter title.
+- Open chapters, bookmarks and page navigation from Menu or **Tools → Reading shortcuts**.
+- Preserve Home when space is limited and restore the buttons after KOReader rebuilds the footer.
+
 ## [3.6.2](https://github.com/someshfengde/nagi-koreader/releases/tag/v3.6.2)
 
 - Increase the title and clock from 20 to 30 px in portrait and landscape.

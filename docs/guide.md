@@ -8,6 +8,12 @@ Tap **‹ Home** in the lower left of the Nagi reading bar. On a mirrored interf
 
 If you use a different footer, open the reader menu at the top and choose **Tools → Nagi Home**. When **Open Nagi at startup** is on, you can also tap the house in the top menu. Tap your current book on Home to resume.
 
+## Reading shortcuts
+
+Tap **Menu** beside **‹ Home**. Choose **Table of contents**, **Bookmarks** or **Go to page** to open KOReader’s corresponding view. Choose **Back to reading** to dismiss the shortcuts without leaving your book.
+
+If space is tight, Nagi keeps Home and hides Menu. You can still use **Tools → Reading shortcuts** in the top menu, even with the footer turned off.
+
 ## First launch
 
 Open **Tools → Nagi** from KOReader’s file browser. You can try the dashboard without changing what opens at startup. To get back to the browser, use **Library → Files**.

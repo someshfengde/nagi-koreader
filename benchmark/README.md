@@ -1,4 +1,4 @@
-# Nagi 3.6.2 startup results
+# Nagi 3.7.0 startup results
 
 The first screen includes four shelf entries and a complete index of the generated books. On repeat launches, Nagi checks directory membership against its saved order so it can skip per-book metadata lookups and sorting. The native file browser builds its own list when you open Files.
 
@@ -6,17 +6,17 @@ The first screen includes four shelf entries and a complete index of the generat
 
 | Interface | First screen | Library ready | Live Lua heap |
 | --- | ---: | ---: | ---: |
-| Stock KOReader | 372.70 ms | 433.53 ms | 9.263 MiB |
-| CyberUI 1.7.1 | 358.44 ms | 403.41 ms | 9.205 MiB |
-| Nagi 3.6.2 | 355.44 ms | 397.89 ms | 8.477 MiB |
+| Stock KOReader | 360.58 ms | 413.68 ms | 9.237 MiB |
+| CyberUI 1.7.1 | 334.52 ms | 377.36 ms | 9.203 MiB |
+| Nagi 3.7.0 | 331.30 ms | 370.83 ms | 8.524 MiB |
 
 ### 2,000 generated EPUBs
 
 | Interface | First screen | Library ready | Live Lua heap |
 | --- | ---: | ---: | ---: |
-| Stock KOReader | 469.53 ms | 663.36 ms | 11.402 MiB |
-| CyberUI 1.7.1 | 366.00 ms | 447.48 ms | 10.438 MiB |
-| Nagi 3.6.2 | 384.12 ms | 427.93 ms | 9.125 MiB |
+| Stock KOReader | 455.15 ms | 648.71 ms | 11.395 MiB |
+| CyberUI 1.7.1 | 372.46 ms | 446.41 ms | 10.412 MiB |
+| Nagi 3.7.0 | 382.91 ms | 430.09 ms | 9.141 MiB |
 
 Each row shows the median of 15 measured launches after one excluded setup launch. All 90 measurements shown passed. Nagi failed the immediate readiness check on the excluded setup launch in both profiles. A fresh KOReader profile can display a book cache notice. These results describe repeat launches with an existing shelf cache. Only the latest Nagi release is shown.
 

@@ -35,11 +35,13 @@ Want Nagi every time you start KOReader? Turn on **Tools → Open Nagi at startu
 
 ## Reading bars
 
-The 30 px title and clock stay the same size when you rotate the screen. Tap **‹ Home** to return to your shelf.
+Tap **‹ Home** to save your place and return to the shelf. Tap **Menu** for the table of contents, bookmarks or a page jump. The 30 px title and clock stay the same size when you rotate the screen.
 
-| [![Portrait reading bars](docs/reader.png)](docs/reader.png) | [![Landscape reading bars](docs/reader-wide.png)](docs/reader-wide.png) |
+| [![Portrait reading bars](docs/reader.png)](docs/reader.png) | [![Reading shortcuts](docs/shortcuts.png)](docs/shortcuts.png) |
 | :---: | :---: |
-| Portrait | Landscape |
+| Reading | Menu |
+
+[![Landscape reading bars](docs/reader-wide.png)](docs/reader-wide.png)
 
 ### Back to Home from a book
 
@@ -70,9 +72,9 @@ Nagi leaves your device’s sleep, Wi-Fi and CPU settings alone. [How the modes 
 
 | Interface | First screen | Library ready | Live Lua heap |
 | --- | ---: | ---: | ---: |
-| Stock KOReader | 469.53 ms | 663.36 ms | 11.402 MiB |
-| CyberUI 1.7.1 | 366.00 ms | 447.48 ms | 10.438 MiB |
-| Nagi 3.6.2 | 384.12 ms | 427.93 ms | 9.125 MiB |
+| Stock KOReader | 455.15 ms | 648.71 ms | 11.395 MiB |
+| CyberUI 1.7.1 | 372.46 ms | 446.41 ms | 10.412 MiB |
+| Nagi 3.7.0 | 382.91 ms | 430.09 ms | 9.141 MiB |
 
 Nagi checks the folder for changes and reuses the saved shelf order on repeat launches. Medians cover 15 emulator launches per interface after setup. Both times start at launch. Each interface opens its own library view. Small timing differences can vary between runs. These tests don’t measure Kindle battery life.
 

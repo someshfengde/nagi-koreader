@@ -1543,6 +1543,24 @@ function Nagi:readerHome()
     returnHome=true
     return self.ui:onHome()
 end
+function Nagi:readerShortcuts()
+    local dialog
+    local function button(label,event)
+        return {text=label,callback=function()
+            UI:close(dialog)
+            if event then self.ui:handleEvent(Event:new(event)) end
+        end}
+    end
+    dialog=require("ui/widget/buttondialog"):new{
+        buttons={
+            {button("Table of contents","ShowToc")},
+            {button("Bookmarks","ShowBookmark"),button("Go to page","ShowGotoDialog")},
+            {button("Back to reading")},
+        },
+    }
+    UI:show(dialog)
+    return true
+end
 function Nagi:onReaderReady()
     local ui=self.ui
     local view=ui.view
@@ -1552,24 +1570,74 @@ function Nagi:onReaderReady()
         or not footer.footerTextGenerators or not footer.getTextWidth
         or footer.genFooterText~=footer.genAllFooterText or self.homeInstalled then return end
     self.homeInstalled=true
-    -- Let the native filler reserve space for Home, including after rotation.
-    local function homeLabel() return "‹ Home" end
-    table.insert(footer.footerTextGenerators,1,homeLabel)
+    local mirrored=require("ui/bidi").mirroredUILayout
+    local home,menu,gap=" ‹ Home "," Menu "," "
+    local homeWidth,menuWidth,gapWidth,face,bold,fullMenuWidth
+    local function controls()
+        if not homeWidth or face~=footer.footer_text_face or bold~=footer.settings.text_font_bold then
+            face,bold=footer.footer_text_face,footer.settings.text_font_bold
+            homeWidth=footer:getTextWidth(home)
+            fullMenuWidth=footer:getTextWidth(menu)
+            gapWidth=footer:getTextWidth(gap)
+        end
+        menuWidth=fullMenuWidth
+        -- Keep progress legible on narrow screens and at large font sizes.
+        if homeWidth+gapWidth+menuWidth>Screen:getWidth()*.32 then
+            menuWidth=0
+            return home
+        end
+        if mirrored() then return menu..gap..home end
+        return home..gap..menu
+    end
+    local function install()
+        local list=footer.footerTextGenerators
+        if footer.settings.all_at_once and footer.settings.dynamic_filler and
+           footer.genFooterText==footer.genAllFooterText and list[1]~=controls then
+            table.insert(list,1,controls)
+        end
+    end
+    install()
+    local rebuild=footer.updateFooterTextGenerator
+    if rebuild then
+        footer.updateFooterTextGenerator=function(f,...)
+            local result=rebuild(f,...)
+            install()
+            return result
+        end
+    end
+    local function visible()
+        return view.footer_visible and homeWidth and footer.genFooterText==footer.genAllFooterText
+            and footer.footerTextGenerators[1]==controls
+    end
+    local container=footer.text_container
+    local paint=container.paintTo
+    container.paintTo=function(c,bb,x,y)
+        paint(c,bb,x,y)
+        if not visible() then return end
+        local d=c.dimen
+        local function outline(offset,width)
+            local left=mirrored() and d.w-offset-width or offset
+            bb:paintBorder(d.x+left,d.y+math.min(floor(d.h/10),footer.bottom_padding or 0),width,d.h,math.max(1,floor(d.h/21)),ink,floor(d.h/5))
+        end
+        outline(0,homeWidth)
+        if menuWidth>0 then outline(homeWidth+gapWidth,menuWidth) end
+    end
     footer:onUpdateFooter()
     ui:registerTouchZones({{
         id="nagi_reader_home",ges="tap",
         screen_zone={ratio_x=0,ratio_y=.80,ratio_w=1,ratio_h=.20},
         overrides={"tap_left_bottom_corner","tap_right_bottom_corner","readerfooter_tap","readerconfigmenu_ext_tap","readerconfigmenu_tap","tap_forward","tap_backward"},
         handler=function(ges)
-            if not view.footer_visible or footer.genFooterText~=footer.genAllFooterText
-                or footer.footerTextGenerators[1]~=homeLabel then return end
-            local d=footer.text_container.dimen
+            if not visible() then return end
+            local d=container.dimen
             local area=footer.footer_content.dimen
             if not area or not d.x or not area:contains(ges.pos) then return end
-            local width=footer:getTextWidth(homeLabel())+floor(d.h/3)
             local offset=ges.pos.x-d.x
-            if require("ui/bidi").mirroredUILayout() then offset=d.w-offset end
-            if offset>=-d.h and offset<=width then return self:readerHome() end
+            if mirrored() then offset=d.w-offset end
+            if offset>=-d.h and offset<=homeWidth then return self:readerHome() end
+            if menuWidth>0 and offset>=homeWidth+gapWidth and offset<=homeWidth+gapWidth+menuWidth then
+                return self:readerShortcuts()
+            end
         end,
     }})
 end
@@ -1617,6 +1685,10 @@ function Nagi:addToMainMenu(items)
         if enabled() and items.filemanager then
             items.filemanager.icon="home"
         end
+        items.nagi_shortcuts={text="Reading shortcuts",sorting_hint="tools",callback=function()
+            self.ui.menu:onTapCloseMenu()
+            self:readerShortcuts()
+        end}
         items.nagi_home={text="Nagi Home",sorting_hint="tools",callback=function()
             self.ui.menu:onTapCloseMenu()
             self:readerHome()

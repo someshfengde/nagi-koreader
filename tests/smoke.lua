@@ -467,17 +467,23 @@ print("Shelf cache hits, dynamic exclusions, expiry, mutations and corrupt cache
 
 do
     local zone,homes,rtl=nil,0,false
+    local dispatched
+    package.loaded["ui/widget/buttondialog"]=base:extend{onCloseWidget=nop}
+    package.loaded["ui/event"].new=function(_,name) return name end
+    local screen=package.loaded.device.screen
+    screen.getWidth=function() return 1236 end
     package.loaded["ui/bidi"]={mirroredUILayout=function() return rtl end}
     local d={x=32,w=1172,h=44}
     local f={settings={all_at_once=true,dynamic_filler=true},footerTextGenerators={nop},
-        genAllFooterText=nop,genFooterText=nop,getTextWidth=function() return 110 end,
+        genAllFooterText=nop,genFooterText=nop,getTextWidth=function(_,text) return text==" " and 16 or 110 end,
+        updateFooterTextGenerator=function(self) self.footerTextGenerators={nop};return true end,
         onUpdateFooter=nop,text_container={dimen=d},
         footer_content={dimen={contains=function(_,pos) return pos.y>=1580 end}}}
     values.nagi_reader_backup={}
     local view={footer_visible=true,footer=f}
     local r=plugin:new{ui={view=view,menu={registerToMainMenu=nop,onTapCloseMenu=nop},
         registerTouchZones=function(_,zones) zone=zones[1] end,
-        onHome=function() homes=homes+1; return true end}}
+        handleEvent=function(_,name) dispatched=name end,onHome=function() homes=homes+1; return true end}}
     local items={filemanager={icon="folder"}}
     r:addToMainMenu(items)
     assert(items.filemanager.icon=="home" and items.nagi_home)
@@ -489,6 +495,17 @@ do
     view.footer_visible=false
     assert(not press(40,1600))
     view.footer_visible=true
+    assert(f:updateFooterTextGenerator() and #f.footerTextGenerators==2)
+    assert(f.footerTextGenerators[1]():find("Menu"))
+    assert(not press(150,1600))
+    for _,target in ipairs({{1,1,"ShowToc"},{2,1,"ShowBookmark"},{2,2,"ShowGotoDialog"},{3,1,false}}) do
+        dispatched=false
+        assert(press(200,1600))
+        panel.buttons[target[1]][target[2]].callback()
+        assert(dispatched==target[3] and homes==0)
+    end
+    screen.getWidth=function() return 600 end
+    assert(not f.footerTextGenerators[1]():find("Menu") and not press(200,1600))
     assert(press(60,1600))
     rtl=true
     assert(not press(60,1600) and press(1180,1600))
