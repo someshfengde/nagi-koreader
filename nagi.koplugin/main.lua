@@ -943,6 +943,22 @@ function Quick:init()
         end
     end
     self.charge=pd:getCapacity()
+    -- Use only metadata already held by the open book or dashboard.
+    local ui=self.owner.ui
+    if self.panel then
+        local b=self.panel.current
+        if b then self.bookTitle,self.fraction=b.title,b.progress end
+    elseif ui.doc_props then
+        self.bookTitle=ui.doc_props.display_title or ui.doc_props.title
+        if ui.getCurrentPage and ui.document and ui.document.getPageCount then
+            local page,total=ui:getCurrentPage(),ui.document:getPageCount()
+            if page and total and total>0 then
+                self.fraction=page/total
+                self.pageLabel=page.." / "..total
+            end
+        end
+    end
+    if self.fraction then self.fraction=math.max(0,min(1,self.fraction)) end
 end
 function Quick:getSize() return self.dimen end
 function Quick:onClose()
@@ -993,10 +1009,50 @@ function Quick:onQuickTap(_,ev)
     end
     return true
 end
+-- One replaceable tile in each context keeps Home and KOReader in fixed places.
+function Quick:shortcuts()
+    if self.panel then
+        return "nagi_shelf_shortcut",{
+            {"power","Power mode","appbar.tools"},{"timer","Timer","position.marker"},
+            {"games","Games","appbar.pokeball"},{"history","History","book.opened"},
+        }
+    end
+    return "nagi_book_shortcut",{
+        {"ShowGotoDialog","Go to page","book.opened"},{"ShowFulltextSearchInput","Find in book","appbar.search"},
+        {"ShowHist","History","appbar.filebrowser"},{"ShowBookInfo","Book details","info"},
+    }
+end
+function Quick:favorite()
+    local key,options=self:shortcuts()
+    local saved=G_reader_settings:readSetting(key)
+    for _,option in ipairs(options) do if option[1]==saved then return option end end
+    return options[1]
+end
+function Quick:editShortcut()
+    local key,options=self:shortcuts()
+    local selected=self:favorite()[1]
+    local dialog
+    local rows={{},{}}
+    for i,option in ipairs(options) do
+        local row=rows[math.ceil(i/2)]
+        row[#row+1]={text=(option[1]==selected and "✓ " or "")..option[2],callback=function()
+            UI:close(dialog)
+            G_reader_settings:saveSetting(key,option[1])
+            if not self.closed then UI:setDirty(self,"ui",self.dimen) end
+        end}
+    end
+    rows[3]={{text="Cancel",callback=function() UI:close(dialog) end}}
+    dialog=require("ui/widget/buttondialog"):new{
+        title=self.panel and "Bottom-left shortcut on the shelf" or "Bottom-left shortcut in books",
+        title_align="center",buttons=rows}
+    UI:show(dialog)
+end
 function Quick:activate(key)
     self:onClose()
     local owner,p=self.owner,self.panel
-    if key=="home" then return owner:readerHome() end
+    if key=="home" and not p then return owner:readerHome() end
+    if key=="resume" and p and p.current then return p:openBook(p.current.path) end
+    if key=="history" and p then owner.ui.history:onShowHist();return end
     if key=="night" then UI:broadcastEvent(Event:new("ToggleNightMode"));return end
     if key=="menu" then owner.ui.menu:onShowMenu();return end
     if p then p:go(key) else owner.ui:handleEvent(Event:new(key)) end
@@ -1007,7 +1063,8 @@ function Quick:paintTo(bb)
     local function unit(n) return floor(n*s/600+.5) end
     local m,g,row,head,tile,foot=unit(24),unit(10),unit(56),unit(66),unit(72),unit(42)
     local span=w-2*m
-    local top=head+#self.lights*row+g
+    local strip=self.bookTitle and unit(59) or 0
+    local top=head+strip+#self.lights*row+g
     self.bottom=top+tile*2+g+foot
     self.targets={}
     local function hit(id,x,y,width,height,fn)
@@ -1034,6 +1091,23 @@ function Quick:paintTo(bb)
     icon("close",w-m-unit(10),head/2,unit(23))
     hit("close",w-m-unit(34),0,m+unit(34),head,function() self:onClose() end)
     bb:paintRect(m,head,span,line,gray(185))
+    if self.bookTitle then
+        local action=self.panel and "Resume" or "Page browser"
+        local detail=self.pageLabel or (self.fraction and floor(self.fraction*100+.5).."%") or ""
+        local y=head+floor(strip*.43)
+        icon("book.opened",m+unit(12),y,unit(22))
+        text(self.bookTitle,m+unit(35),y,16,span-unit(263))
+        text(detail,w-m-unit(142),y,14,unit(76),1)
+        text(action.."  ›",w-m,y,15,unit(135),1,"tfont")
+        local bar=unit(3)
+        bb:paintRect(m,head+strip-bar,span,bar,gray(214))
+        if self.fraction and self.fraction>0 then
+            bb:paintRect(m,head+strip-bar,math.max(1,floor(span*self.fraction)),bar,ink)
+        end
+        local id=self.panel and "resume" or "ShowPageBrowser"
+        hit(id,m,head,span,strip,function() self:activate(id) end)
+        head=head+strip
+    end
     for index,control in ipairs(self.lights) do
         local y=head+(index-1)*row
         local cy=y+floor(row/2)
@@ -1062,11 +1136,10 @@ function Quick:paintTo(bb)
     end
     local items=self.panel and {
         {"home","Home","home"},{"library","Library","appbar.filebrowser"},{"search","Search","appbar.search"},
-        {"power","Power mode","appbar.tools"},
     } or {
         {"home","Home","home"},{"ShowToc","Chapters","appbar.navigation"},{"ShowBookmark","Bookmarks","bookmark"},
-        {"ShowGotoDialog","Go to page","book.opened"},
     }
+    items[4]=self:favorite()
     items[5]={"night",Screen.night_mode and "Day mode" or "Night mode","appbar.contrast"}
     items[6]={"menu","KOReader","appbar.menu"}
     local width=floor((span-2*g)/3)
@@ -1078,7 +1151,9 @@ function Quick:paintTo(bb)
         hit(item[1],x,y,width,tile,function() self:activate(item[1]) end)
     end
     icon("chevron.up",w/2,self.bottom-foot/2,unit(24))
-    hit("collapse",0,self.bottom-foot,w,foot,function() self:onClose() end)
+    text("Edit shortcut",m,self.bottom-foot/2,14,unit(133))
+    hit("edit",0,self.bottom-foot,m+unit(133),foot,function() self:editShortcut() end)
+    hit("collapse",m+unit(133),self.bottom-foot,w-m-unit(133),foot,function() self:onClose() end)
 end
 local function openQuick(owner,panel)
     if not owner.quick then
@@ -1532,6 +1607,14 @@ function Panel:paintTo(bb)
         end
     end
 end
+function Panel:openBook(path)
+    path=resolve(path)
+    if not path then return false end
+    local fm=self.owner.ui
+    UI:close(self)
+    UI:nextTick(function() fm:openFile(path) end)
+    return true
+end
 function Panel:onNagiTap(_,ev)
     local id
     for _,t in ipairs(self.targets or {}) do
@@ -1616,12 +1699,7 @@ function Panel:onNagiTap(_,ev)
             or (shelf and self.shelf[shelf] and self.shelf[shelf].path)
             or (idx and self.files[idx] and self.files[idx].path)
             or (id=="suggested" and self.suggestion)
-        path=resolve(path)
-        if path then
-            UI:close(self)
-            UI:nextTick(function() fm:openFile(path) end)
-            return true
-        end
+        if self:openBook(path) then return true end
     end
     self:refresh()
     return true

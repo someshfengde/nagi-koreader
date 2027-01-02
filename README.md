@@ -37,11 +37,13 @@ Want Nagi every time you start KOReader? Turn on **Tools → Open Nagi at startu
 
 **Swipe down from the top edge** on Home, in Library or inside a book. Tap a light bar or drag and release. Swipe up or tap outside to close. A top tap in a book keeps KOReader’s normal behavior.
 
+Tap the **book title** to resume from the shelf or open page previews while reading. **Edit shortcut** changes the bottom-left tile separately for the shelf and reader.
+
 | [![Quick settings while reading](docs/quick-reader.png)](docs/quick-reader.png) | [![Quick settings on Home in landscape](docs/quick-home.png)](docs/quick-home.png) |
 | :---: | :---: |
 | In a book | Home and Library |
 
-[Controls and gesture settings](docs/guide.md#quick-settings) · Inspired by [QuickMenu](https://github.com/jbreizh/quickmenu.koplugin) and [KindleUI](https://github.com/nessnos/KindleUI.koplugin).
+[Controls and gesture settings](docs/guide.md#quick-settings) · Inspired by [QuickMenu](https://github.com/jbreizh/quickmenu.koplugin), [KindleUI](https://github.com/nessnos/KindleUI.koplugin) and [ZenOS](https://github.com/xZenLabs/zen-os).
 
 ## Reading bars
 
@@ -82,9 +84,9 @@ Nagi leaves your device’s sleep, Wi-Fi and CPU settings alone. [How the modes 
 
 | Interface | First screen | Library ready | Live Lua heap |
 | --- | ---: | ---: | ---: |
-| Stock KOReader | 421.52 ms | 595.34 ms | 11.357 MiB |
-| CyberUI 1.7.1 | 344.89 ms | 417.37 ms | 10.440 MiB |
-| Nagi 3.8.0 | 347.10 ms | 389.02 ms | 9.176 MiB |
+| Stock KOReader | 446.19 ms | 628.89 ms | 11.421 MiB |
+| CyberUI 1.7.1 | 360.78 ms | 438.40 ms | 10.422 MiB |
+| Nagi 3.9.0 | 355.52 ms | 400.75 ms | 9.150 MiB |
 
 Nagi checks the folder for changes and reuses the saved shelf order on repeat launches. Medians cover 15 emulator launches per interface after setup. Both times start at launch. Each interface opens its own library view. Small timing differences can vary between runs. These tests don’t measure Kindle battery life.
 

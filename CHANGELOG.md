@@ -2,6 +2,11 @@
 
 [Download the latest plugin ZIP](https://github.com/someshfengde/nagi-koreader/releases/latest/download/nagi.koplugin.zip) · [Upgrade instructions](docs/guide.md#updating-or-removing-nagi)
 
+## [3.9.0](https://github.com/someshfengde/nagi-koreader/releases/tag/v3.9.0)
+
+- Tap the current book in Quick settings to resume from the shelf or preview pages while reading.
+- Choose a favorite shortcut for the reader and a separate one for Home and Library.
+
 ## [3.8.0](https://github.com/someshfengde/nagi-koreader/releases/tag/v3.8.0)
 
 - Swipe down from the top edge for quick settings on Home, in Library and inside books.

@@ -533,6 +533,9 @@ do
         for _,item in ipairs(items) do zones[item.id]=item.handler end
     end}}
     reader:onReaderReady()
+    reader.ui.doc_props={display_title=string.rep("A long title ",12)}
+    reader.ui.getCurrentPage=function() return 2 end
+    reader.ui.document={getPageCount=function() return 3 end}
     local pull=zones.nagi_pull_swipe
     local ev={direction="south",pos={x=300,y=6}}
     for _,size in ipairs({{600,800},{1236,1648},{1648,1236}}) do
@@ -556,6 +559,20 @@ do
         end
         light,warm=12,50
         local hits=render()
+        assert(hits.ShowPageBrowser and hits.edit and q.pageLabel=="2 / 3" and q.fraction==2/3)
+        values.nagi_book_shortcut="unknown"
+        assert(q:favorite()[1]=="ShowGotoDialog")
+        q:editShortcut()
+        panel.buttons[1][2].callback()
+        assert(q:favorite()[1]=="ShowFulltextSearchInput")
+        q.panel={}
+        assert(q:favorite()[1]=="power")
+        q:editShortcut()
+        panel.buttons[2][1].callback()
+        assert(q:favorite()[1]=="games")
+        q.panel=nil
+        assert(q:favorite()[1]=="ShowFulltextSearchInput")
+        values.nagi_shelf_shortcut=nil
         local bar=hits.Brightness
         local pos={x=bar.x+5,y=bar.y+1}
 
@@ -574,8 +591,9 @@ do
         reader.quick:onQuickSwipe(nil,{direction="north"})
         assert(not reader.quick)
     end
+    reader.ui.doc_props=nil
     device.hasFrontlight=function() return false end
-    assert(pull(ev) and #reader.quick.lights==0)
+    assert(pull(ev) and #reader.quick.lights==0 and not reader.quick.bookTitle)
     reader.quick:onSuspend()
     assert(not reader.quick)
 end

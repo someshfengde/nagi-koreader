@@ -6,8 +6,10 @@
 
 Swipe down from the top tenth of Home, Library or a book. Swipe up, tap below the panel, or tap the close button or bottom chevron to dismiss.
 
+- **Current book** · The strip below the clock shows your title and progress. Tap it from Home or Library to resume. Inside a book, tap it to preview pages and jump to one. KOReader generates previews when you open the page browser.
+- **Edit shortcut** · Change the bottom-left tile. Home and Library share a choice of Power mode, Timer, Games or History. In a book, choose Go to page, Find in book, History or Book details. Each choice is saved separately. [See the shortcut picker](shortcut-picker.png).
 - **Light** · Tap a bar, drag and release, or use the minus and plus buttons. Brightness uses the device’s range. Warmth uses a percentage. Only supported controls appear.
-- **In a book** · Choose Home to save your place and return to Nagi. Chapters, Bookmarks and Go to page open the corresponding KOReader views.
+- **In a book** · Choose Home to save your place and return to Nagi. Chapters, Bookmarks and the default Go to page tile open the corresponding KOReader views.
 - **On Home or in Library** · Jump to Home, Library, Search or Power mode.
 - **Anywhere in the panel** · Switch between Night mode and Day mode, or choose KOReader to open the regular menu.
 
