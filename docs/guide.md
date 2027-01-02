@@ -31,6 +31,8 @@ Choose **Search → Search on Kindle** to search locally, or **Pick a book for m
 
 ## Reading and breaks
 
+For reflowable books in page mode, Nagi uses a 30 px title and clock above the page. The previous 20 px preset updates automatically on restart. Other custom sizes stay in place. To adjust it later, use KOReader’s **Alt status bar → Font size**.
+
 **Reading bars** use KOReader’s native layout. The top bar targets paginated, reflowable books such as EPUB. Fixed-layout PDFs and continuous scrolling behave differently. The bottom bar can show a chapter name when the book provides a table of contents.
 
 **Timer** uses KOReader’s Read timer plugin. Pick 5, 15, 25 or 45 minutes, or adjust the time one minute at a time. Start the timer, then open your book. Return to Timer to stop it.

@@ -58,13 +58,40 @@ package.loaded["lua-ljsqlite3/init"]={open=function()return {
 tap("stats");assert(panel.mode=="insights" and panel.week.total==840);tap("details");assert(action=="stats");tap("back")
 local old=values.footer
 menu.nagi_reading.callback()
-assert(values.footer.dynamic_filler and values.cre_header_title==1 and values.cre_header_author==0)
+assert(values.cre_header_status_font_size==30 and values.footer.dynamic_filler and values.cre_header_title==1 and values.cre_header_author==0)
 local reader=plugin:new{ui={view={view_mode="page"},rolling={},document={configurable={status_line=1}},
  handleEvent=function(_,ev) action="header" end}}
 reader:onReadSettings()
 assert(action=="header" and reader.ui.document.configurable.status_line==1)
 menu.nagi_reading.callback()
-assert(values.footer==old and values.cre_header_title==nil)
+assert(values.footer==old and values.cre_header_title==nil and values.cre_header_status_font_size==nil)
+do
+    local engine={}
+    function engine:setIntProperty(key,value)
+        assert(key=="crengine.page.header.font.size")
+        self.size=value
+    end
+    local ui={view={},rolling={},document={_document=engine}}
+    local backup={cre_header_status_font_size={present=true,value=17}}
+    values.nagi_reader_backup=backup
+    values.nagi_header_30_applied=nil
+    values.cre_header_status_font_size=20
+    plugin:new{ui=ui}
+    assert(values.cre_header_status_font_size==30 and engine.size==30)
+    values.cre_header_status_font_size=20
+    plugin:new{ui=ui}
+    assert(values.cre_header_status_font_size==20)
+    values.nagi_header_30_applied=nil
+    values.cre_header_status_font_size=25
+    plugin:new{ui=ui}
+    assert(values.cre_header_status_font_size==25)
+    menu.nagi_reading.callback()
+    assert(values.cre_header_status_font_size==17)
+    values.cre_header_status_font_size=nil
+    plugin:new{ui=ui}
+    assert(values.cre_header_status_font_size==nil)
+end
+print("30 px header, direct book launch, user overrides and restoration passed")
 tap("books");panel:onNagiSwipe(nil,{direction="west"});assert(panel.listPage==2)
 panel:onNagiSwipe(nil,{direction="east"});assert(panel.listPage==1)
 tap("nextlist");tap("prevlist");tap("back")

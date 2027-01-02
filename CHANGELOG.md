@@ -2,6 +2,11 @@
 
 [Download the latest plugin ZIP](https://github.com/someshfengde/nagi-koreader/releases/latest/download/nagi.koplugin.zip) · [Upgrade instructions](docs/guide.md#updating-or-removing-nagi)
 
+## [3.6.2](https://github.com/someshfengde/nagi-koreader/releases/tag/v3.6.2)
+
+- Increase the title and clock from 20 to 30 px in portrait and landscape.
+- Upgrade the old reading bar preset once. Keep custom sizes and the original settings backup.
+
 ## [3.6.1](https://github.com/someshfengde/nagi-koreader/releases/tag/v3.6.1)
 
 - Return to the shelf with **‹ Home** in the Nagi reading bar or **Tools → Nagi Home** inside a book.

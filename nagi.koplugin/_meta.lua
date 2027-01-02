@@ -1,1 +1,1 @@
-return { fullname="Nagi", description="Reading dashboard, reader bars, weekly activity, battery history, timer and puzzles.", version="3.6.1" }
+return { fullname="Nagi", description="Reading dashboard, reader bars, weekly activity, battery history, timer and puzzles.", version="3.6.2" }

@@ -240,7 +240,7 @@ local lfs=require("libs/libkoreader-lfs")
 local Profile = {}
 local header = {
     title=1, author=0, clock=1, auto_refresh=0, battery=1, battery_percent=0,
-    page_number=0, page_count=0, reading_percent=0, chapter_marks=0, status_font_size=20,
+    page_number=0, page_count=0, reading_percent=0, chapter_marks=0, status_font_size=30,
 }
 function Profile.enabled()
     return G_reader_settings:readSetting("nagi_reader_backup") ~= nil
@@ -281,6 +281,7 @@ function Profile.toggle()
         backup[k]={present=old~=nil,value=old}
     end
     cfg:saveSetting("nagi_reader_backup",backup)
+    cfg:saveSetting("nagi_header_30_applied",true)
     for k,v in pairs(changes) do cfg:saveSetting(k,v) end
 end
 
@@ -1572,7 +1573,23 @@ function Nagi:onReaderReady()
         end,
     }})
 end
+-- Upgrade the previous preset once. Keep the original backup intact and
+-- leave custom sizes (including later changes back to 20) alone.
+local function upgradeHeader(ui)
+    local cfg=G_reader_settings
+    if not Profile.enabled() or cfg:readSetting("nagi_header_30_applied") then return end
+    if cfg:readSetting("cre_header_status_font_size")==20 then
+        cfg:saveSetting("cre_header_status_font_size",header.status_font_size)
+        -- A direct launch into a book may already have loaded the old size.
+        local engine=ui.rolling and ui.document and ui.document._document
+        if engine and engine.setIntProperty then
+            engine:setIntProperty("crengine.page.header.font.size",header.status_font_size)
+        end
+    end
+    cfg:saveSetting("nagi_header_30_applied",true)
+end
 function Nagi:init()
+    upgradeHeader(self.ui)
     self.sampleInterval=modes[powerMode()].sample
     if self.ui.view then
         if self.ui.menu then self.ui.menu:registerToMainMenu(self) end
