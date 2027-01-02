@@ -2,6 +2,12 @@
 
 [Download the latest plugin ZIP](https://github.com/someshfengde/nagi-koreader/releases/latest/download/nagi.koplugin.zip) · [Upgrade instructions](docs/guide.md#updating-or-removing-nagi)
 
+## [3.6.0](https://github.com/someshfengde/nagi-koreader/releases/tag/v3.6.0)
+
+- Reuse the shelf order on repeat launches while checking for new, renamed and removed books.
+- Rebuild automatically if the local cache expires or fails validation.
+- Run the startup comparison on GitHub Actions for each stable release and show all screenshots in the README.
+
 ## [3.5.0](https://github.com/someshfengde/nagi-koreader/releases/tag/v3.5.0)
 
 - Deferred building the hidden file browser and loading weekly statistics until needed.

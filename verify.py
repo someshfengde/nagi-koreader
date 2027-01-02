@@ -64,5 +64,7 @@ if __name__ == "__main__":
         [sys.executable, ROOT / "benchmark/report.py"], text=True)
     if report.strip() not in (ROOT / "benchmark/README.md").read_text(encoding="utf8"):
         sys.exit("Published benchmark tables differ from the saved samples")
-    print("Archived benchmark tables match all 72 saved samples.")
+    if report.strip().split("\n\n")[-1] not in (ROOT / "README.md").read_text(encoding="utf8"):
+        sys.exit("README performance table differs from the saved samples")
+    print("Both READMEs match the saved benchmark samples.")
     package()

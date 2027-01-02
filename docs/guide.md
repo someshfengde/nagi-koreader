@@ -19,6 +19,8 @@ The current book has its own spot above the shelf. Swipe the shelf or tap its ar
 
 Nagi shows EPUB, MOBI and PDF files directly inside KOReader’s home folder, newest modification first. It skips hidden files and subfolders. If no home folder is configured, Nagi tries `/mnt/us/Books`. If that directory is missing, it tries `/mnt/us/documents`. Use **Library → Files** to browse other locations.
 
+Nagi saves the home folder path, timestamps and sorted filenames locally in `cache/nagi-order-v1.dat` under KOReader’s data folder. It checks the folder and filenames on each scan. Editing a book in place can leave its position unchanged for up to an hour. To force a fresh scan, exit KOReader and delete that cache file. You can also remove it when uninstalling.
+
 Choose **Search → Search on Kindle** to search locally, or **Pick a book for me** for a random suggestion from the shelf. Optional third-party search plugins have their own settings and network behavior.
 
 ## Reading and breaks

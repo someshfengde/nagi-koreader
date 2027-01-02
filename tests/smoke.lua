@@ -368,3 +368,72 @@ manager=newManager(setup)
 manager:setupLayout()
 assert(refreshed==3)
 print("Stock browser restoration on reveal, refresh, disabled startup and failure passed")
+
+-- Exercise cold/warm shelf order using an in-memory, non-executable cache.
+do
+    local storage=package.loaded.datastorage
+    local originalGetDataDir=storage.getDataDir
+    local attrs,dir=fs.attributes,fs.dir
+    local open,remove,rename=io.open,os.remove,os.rename
+    local cache="/mock/cache/nagi-order-v1.dat"
+    local disk,files={},{"A.EPUB","B.pdf","C.mobi",".hidden.epub","other.txt","notepub","notmobi"}
+    local stamp,stats=1,0
+    storage.getDataDir=function() return "/mock" end
+    io.open=function(path,mode)
+        assert(path==cache or path==cache..".tmp")
+        if mode=="rb" and not disk[path] then return nil end
+        return {
+            seek=function(_,whence) return whence=="end" and #disk[path] or 0 end,
+            read=function(_,n) return disk[path]:sub(1,n) end,
+            write=function(_,...) disk[path]=table.concat({...}); return true end,
+            close=function() return true end,
+        }
+    end
+    os.remove=function(path) disk[path]=nil end
+    os.rename=function(a,b) disk[b],disk[a]=disk[a],nil;return true end
+    fs.dir=function()
+        local i=0
+        return function() i=i+1; return files[i] end
+    end
+    fs.attributes=function(path,key)
+        if path==root then return key=="modification" and stamp or "directory" end
+        if key then return "file" end
+        stats=stats+1
+        return {mode="file",modification=path:byte(#root+2)}
+    end
+    local function visit(current,first,length,count)
+        values.lastfile=current and root.."/"..current or nil
+        stats=0
+        plugin:new{ui=fm}
+        assert(#panel.files==length and panel.files[1].path==root.."/"..first,"stale shelf")
+        assert(stats==count,"unexpected book stat count: "..stats)
+        panel:onCloseWidget()
+    end
+    values.nagi_start=true
+    fm.file_chooser.item_table=nil
+    visit("B.pdf","C.mobi",2,3)
+    assert(disk[cache],"cold scan did not save shelf")
+    visit("C.mobi","B.pdf",2,0)
+    files[3]="D.epub"
+    visit(nil,"D.epub",3,3) -- Same-second rename.
+    visit(nil,"D.epub",3,0)
+    files[4]="E.PDF"
+    visit(nil,"E.PDF",4,4)
+    files[4]=".hidden.epub"
+    visit(nil,"D.epub",3,3)
+    stamp=stamp+1
+    visit(nil,"D.epub",3,3)
+    for _,bad in ipairs({"error('must never execute')",root.."\n2\n"..clock.."\n../bad.epub\n",
+                          string.rep("x",1024*1024+1)}) do
+        disk[cache]=bad
+        visit(nil,"D.epub",3,3)
+    end
+    clock=clock+3601
+    visit(nil,"D.epub",3,3)
+    io.open=function()error("unavailable cache")end
+    visit(nil,"D.epub",3,3)
+    fs.attributes,fs.dir=attrs,dir
+    storage.getDataDir=originalGetDataDir
+    io.open,os.remove,os.rename=open,remove,rename
+end
+print("Shelf cache hits, dynamic exclusions, expiry, mutations and corrupt cache fallback passed")

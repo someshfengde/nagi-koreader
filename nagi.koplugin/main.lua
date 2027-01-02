@@ -922,9 +922,10 @@ function Panel:onNagiSwipe(_,ev)
 end
 -- Use the already-enumerated stock folder when it is complete. Never sort
 -- or modify FileChooser's table, which also contains parent and folder rows.
-local formats={epub=true,mobi=true,pdf=true}
 local function supported(name)
-    return name:sub(1,1)~="." and formats[name:lower():match("%.([a-z0-9]+)$")]
+    if name:byte(1)==46 then return false end
+    local ext=name:sub(-4):lower()
+    return ext==".pdf" or ((ext=="epub" or ext=="mobi") and name:byte(-5)==46)
 end
 local function fromChooser(chooser,current)
     if not chooser or chooser.path~=root or chooser.show_flat_view or
@@ -965,31 +966,114 @@ function Panel:loadWeek()
     self.weekTask=fetch
     UI:scheduleIn(.035,fetch)
 end
+-- Cache only the sorted order. Never deserialize Lua or trust paths from disk.
+-- Verify names even on a timestamp hit: FAT can collapse two changes into one
+-- timestamp. The time limit bounds stale ordering after in-place book edits.
+local MAX_BOOKS, MAX_BYTES = 10000, 1024*1024
+local function newer(a,b)
+    if a.stamp==b.stamp then return a.path<b.path end
+    return a.stamp>b.stamp
+end
+local function cacheLocation()
+    local storage=require("datastorage")
+    if not storage.getDataDir then return end
+    local stamp=lfs.attributes(root,"modification")
+    if type(stamp)~="number" then return end
+    return storage:getDataDir().."/cache/nagi-order-v1.dat",stamp
+end
+local function cachedOrder(path,stamp)
+    local f=io.open(path,"rb")
+    if not f then return end
+    local size=f:seek("end")
+    if not size or size>MAX_BYTES or not f:seek("set") then f:close(); return end
+    local raw=f:read(size)
+    f:close()
+    if not raw or #raw>MAX_BYTES or raw:sub(-1)~="\n" then return end
+    local pos=1
+    local function line()
+        local stop=raw:find("\n",pos,true)
+        if not stop then return end
+        local value=raw:sub(pos,stop-1)
+        pos=stop+1
+        return value
+    end
+    if line()~=root or tonumber(line())~=stamp then return end
+    local saved=tonumber(line())
+    local now=os.time()
+    if not saved or saved>now or now-saved>=3600 then return end
+    -- Only construct paths from names seen in the actual directory.
+    local names,files={},{}
+    local count=0
+    for name in lfs.dir(root) do
+        if supported(name) then
+            names[name]=true
+            count=count+1
+            if count>MAX_BOOKS then return end
+        end
+    end
+    local prefix=root.."/"
+    for name in line do
+        if not names[name] then return end
+        names[name]=nil
+        files[#files+1]={path=prefix..name}
+    end
+    if count==#files then return files end
+end
+local function saveOrder(path,stamp,files)
+    if #files==0 or #files>MAX_BOOKS or root:find("%c") or lfs.attributes(root,"modification")~=stamp then return end
+    local rows={root,tostring(stamp),tostring(os.time())}
+    local bytes=#root+64
+    for _,item in ipairs(files) do
+        local name=item.path:sub(#root+2)
+        bytes=bytes+#name+1
+        if bytes>MAX_BYTES or #name>255 or name:find("[/%c]") then return end
+        rows[#rows+1]=name
+    end
+    local tmp=path..".tmp"
+    if lfs.attributes(tmp,"mode") then os.remove(tmp) end
+    local f=io.open(tmp,"wb")
+    if not f then return end
+    local ok=f:write(table.concat(rows,"\n"),"\n")
+    local closed=f:close()
+    if not ok or not closed or not os.rename(tmp,path) then os.remove(tmp) end
+end
+local function shelfOrder(chooser,current)
+    local files=fromChooser(chooser,current)
+    if files then table.sort(files,newer); return files end
+    if lfs.attributes(root,"mode")~="directory" then return {} end
+    local ok,path,stamp=pcall(cacheLocation)
+    if ok and path then
+        local hit,result=pcall(cachedOrder,path,stamp)
+        if hit then files=result end
+    end
+    if not files then
+        files={}
+        for f in lfs.dir(root) do
+            if supported(f) then
+                local full=root.."/"..f
+                local attr=lfs.attributes(full)
+                if attr and attr.mode=="file" then
+                    files[#files+1]={path=full,stamp=attr.modification}
+                end
+            end
+        end
+        table.sort(files,newer)
+        if ok and path then pcall(saveOrder,path,stamp,files) end
+    end
+    if current then
+        for i,item in ipairs(files) do
+            if item.path==current then table.remove(files,i); break end
+        end
+    end
+    return files
+end
 function Panel:prepare()
     self.week=Insights.week(true)
     self.weekPending=true
     self.charge=Insights.sample()
     self.battery_at=os.time()
     local current=resolve(G_reader_settings:readSetting("lastfile"))
-    local files=fromChooser(self.owner.ui.file_chooser,current)
-    if not files then
-        files={}
-        if lfs.attributes(root,"mode")=="directory" then
-            for f in lfs.dir(root) do
-                if supported(f) then
-                    local path=root.."/"..f
-                    local attr=lfs.attributes(path)
-                    if attr and attr.mode=="file" and path~=current then
-                        files[#files+1]={path=path,stamp=attr.modification}
-                    end
-                end
-            end
-        end
-    end
-    table.sort(files,function(a,b)
-        if a.stamp==b.stamp then return a.path<b.path end
-        return a.stamp>b.stamp
-    end)
+    local files=shelfOrder(self.owner.ui.file_chooser,current)
     self.files=files
     self.pages=math.max(1,math.ceil(#files/4))
     if current then self.current=book(current) end
