@@ -33,6 +33,10 @@ Want Nagi every time you start KOReader? Turn on **Tools → Open Nagi at startu
 
 [Upgrading, troubleshooting and uninstalling](docs/guide.md#updating-or-removing-nagi)
 
+## Back to Home from a book
+
+Tap **‹ Home** at the bottom left with Nagi reading bars enabled. KOReader saves your place and returns to the shelf. If the footer is hidden, tap the top of the page and choose **Tools → Nagi Home**. With Nagi set to open at startup, the **house icon** in the top menu also takes you home.
+
 ## On your Kindle
 
 - **Read** · Tap your current book to resume. Swipe the shelf for more books. Turn on **Nagi reading bars** for a quieter header and a thin progress line above the chapter and page count.
@@ -58,9 +62,9 @@ Nagi leaves your device’s sleep, Wi-Fi and CPU settings alone. [How the modes 
 
 | Interface | First screen | Library ready | Live Lua heap |
 | --- | ---: | ---: | ---: |
-| Stock KOReader | 426.53 ms | 611.64 ms | 11.336 MiB |
-| CyberUI 1.7.1 | 333.77 ms | 406.51 ms | 10.385 MiB |
-| Nagi 3.6.0 | 333.72 ms | 379.01 ms | 9.130 MiB |
+| Stock KOReader | 422.00 ms | 597.51 ms | 11.426 MiB |
+| CyberUI 1.7.1 | 328.14 ms | 400.67 ms | 10.426 MiB |
+| Nagi 3.6.1 | 331.68 ms | 369.60 ms | 9.150 MiB |
 
 Nagi checks the folder for changes and reuses the saved shelf order on repeat launches. Medians cover 15 emulator launches per interface after setup. Both times start at launch. Each interface opens its own library view. Small timing differences can vary between runs. These tests don’t measure Kindle battery life.
 

@@ -1536,11 +1536,54 @@ local function postponeBrowser(fm)
         return result
     end
 end
+-- Use KOReader's close path so the document saves progress and annotations.
+local returnHome=false
+function Nagi:readerHome()
+    returnHome=true
+    return self.ui:onHome()
+end
+function Nagi:onReaderReady()
+    local ui=self.ui
+    local view=ui.view
+    local footer=view and view.footer
+    if not Profile.enabled() or not footer or not ui.registerTouchZones
+        or not footer.settings.all_at_once or not footer.settings.dynamic_filler
+        or not footer.footerTextGenerators or not footer.getTextWidth
+        or footer.genFooterText~=footer.genAllFooterText or self.homeInstalled then return end
+    self.homeInstalled=true
+    -- Let the native filler reserve space for Home, including after rotation.
+    local function homeLabel() return "‹ Home" end
+    table.insert(footer.footerTextGenerators,1,homeLabel)
+    footer:onUpdateFooter()
+    ui:registerTouchZones({{
+        id="nagi_reader_home",ges="tap",
+        screen_zone={ratio_x=0,ratio_y=.80,ratio_w=1,ratio_h=.20},
+        overrides={"tap_left_bottom_corner","tap_right_bottom_corner","readerfooter_tap","readerconfigmenu_ext_tap","readerconfigmenu_tap","tap_forward","tap_backward"},
+        handler=function(ges)
+            if not view.footer_visible or footer.genFooterText~=footer.genAllFooterText
+                or footer.footerTextGenerators[1]~=homeLabel then return end
+            local d=footer.text_container.dimen
+            local area=footer.footer_content.dimen
+            if not area or not d.x or not area:contains(ges.pos) then return end
+            local width=footer:getTextWidth(homeLabel())+floor(d.h/3)
+            local offset=ges.pos.x-d.x
+            if require("ui/bidi").mirroredUILayout() then offset=d.w-offset end
+            if offset>=-d.h and offset<=width then return self:readerHome() end
+        end,
+    }})
+end
 function Nagi:init()
     self.sampleInterval=modes[powerMode()].sample
-    if self.ui.view then return end
+    if self.ui.view then
+        if self.ui.menu then self.ui.menu:registerToMainMenu(self) end
+        return
+    end
     self.ui.menu:registerToMainMenu(self)
-    if enabled() then
+    local once=returnHome
+    returnHome=false
+    if once and not enabled() then
+        UI:nextTick(function() if not self.ui.tearing_down then self:open() end end)
+    elseif enabled() then
         postponeBrowser(self.ui)
         local initial=G_reader_settings:readSetting("start_with","filemanager")
         if initial~="filemanager" then
@@ -1553,6 +1596,16 @@ function Nagi:init()
     end
 end
 function Nagi:addToMainMenu(items)
+    if self.ui.view then
+        if enabled() and items.filemanager then
+            items.filemanager.icon="home"
+        end
+        items.nagi_home={text="Nagi Home",sorting_hint="tools",callback=function()
+            self.ui.menu:onTapCloseMenu()
+            self:readerHome()
+        end}
+        return
+    end
     local choices={}
     for _,key in ipairs({"balanced","saver","fast"}) do
         choices[#choices+1]={text=modes[key].name,checked_func=function() return powerMode()==key end,

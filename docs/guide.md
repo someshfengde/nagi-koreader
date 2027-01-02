@@ -2,6 +2,12 @@
 
 [Install Nagi](../README.md#install) · [Power and battery](#power-and-battery) · [Troubleshooting](#troubleshooting) · [Update or remove](#updating-or-removing-nagi)
 
+## Return from a book
+
+Tap **‹ Home** in the lower left of the Nagi reading bar. On a mirrored interface the label moves to the right. The shortcut occupies the label area, so a corner gesture there now returns home. The rest of the footer keeps its usual controls.
+
+If you use a different footer, open the reader menu at the top and choose **Tools → Nagi Home**. When **Open Nagi at startup** is on, you can also tap the house in the top menu. Tap your current book on Home to resume.
+
 ## First launch
 
 Open **Tools → Nagi** from KOReader’s file browser. You can try the dashboard without changing what opens at startup. To get back to the browser, use **Library → Files**.

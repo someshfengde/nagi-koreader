@@ -437,3 +437,35 @@ do
     io.open,os.remove,os.rename=open,remove,rename
 end
 print("Shelf cache hits, dynamic exclusions, expiry, mutations and corrupt cache fallback passed")
+
+do
+    local zone,homes,rtl=nil,0,false
+    package.loaded["ui/bidi"]={mirroredUILayout=function() return rtl end}
+    local d={x=32,w=1172,h=44}
+    local f={settings={all_at_once=true,dynamic_filler=true},footerTextGenerators={nop},
+        genAllFooterText=nop,genFooterText=nop,getTextWidth=function() return 110 end,
+        onUpdateFooter=nop,text_container={dimen=d},
+        footer_content={dimen={contains=function(_,pos) return pos.y>=1580 end}}}
+    values.nagi_reader_backup={}
+    local view={footer_visible=true,footer=f}
+    local r=plugin:new{ui={view=view,menu={registerToMainMenu=nop,onTapCloseMenu=nop},
+        registerTouchZones=function(_,zones) zone=zones[1] end,
+        onHome=function() homes=homes+1; return true end}}
+    local items={filemanager={icon="folder"}}
+    r:addToMainMenu(items)
+    assert(items.filemanager.icon=="home" and items.nagi_home)
+    r:onReaderReady()
+    r:onReaderReady()
+    assert(#f.footerTextGenerators==2 and f.footerTextGenerators[1]():find("Home"))
+    local function press(x,y) return zone.handler({pos={x=x,y=y}}) end
+    assert(not press(40,1500) and not press(500,1600))
+    view.footer_visible=false
+    assert(not press(40,1600))
+    view.footer_visible=true
+    assert(press(60,1600))
+    rtl=true
+    assert(not press(60,1600) and press(1180,1600))
+    items.nagi_home.callback()
+    assert(homes==3)
+end
+print("Reader Home label, tap boundaries, mirrored layout and menu passed")

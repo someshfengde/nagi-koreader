@@ -2,6 +2,11 @@
 
 [Download the latest plugin ZIP](https://github.com/someshfengde/nagi-koreader/releases/latest/download/nagi.koplugin.zip) · [Upgrade instructions](docs/guide.md#updating-or-removing-nagi)
 
+## [3.6.1](https://github.com/someshfengde/nagi-koreader/releases/tag/v3.6.1)
+
+- Return to the shelf with **‹ Home** in the Nagi reading bar or **Tools → Nagi Home** inside a book.
+- Show a house in place of the folder icon when the reader returns to Nagi by default.
+
 ## [3.6.0](https://github.com/someshfengde/nagi-koreader/releases/tag/v3.6.0)
 
 - Reuse the shelf order on repeat launches while checking for new, renamed and removed books.

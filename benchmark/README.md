@@ -1,4 +1,4 @@
-# Nagi 3.6.0 startup results
+# Nagi 3.6.1 startup results
 
 The first screen includes four shelf entries and a complete index of the generated books. On repeat launches, Nagi checks directory membership against its saved order so it can skip per-book metadata lookups and sorting. The native file browser builds its own list when you open Files.
 
@@ -6,19 +6,19 @@ The first screen includes four shelf entries and a complete index of the generat
 
 | Interface | First screen | Library ready | Live Lua heap |
 | --- | ---: | ---: | ---: |
-| Stock KOReader | 338.63 ms | 392.66 ms | 9.238 MiB |
-| CyberUI 1.7.1 | 323.83 ms | 368.13 ms | 9.187 MiB |
-| Nagi 3.6.0 | 320.15 ms | 366.56 ms | 8.506 MiB |
+| Stock KOReader | 331.92 ms | 386.01 ms | 9.154 MiB |
+| CyberUI 1.7.1 | 319.53 ms | 365.96 ms | 9.176 MiB |
+| Nagi 3.6.1 | 319.18 ms | 364.35 ms | 8.470 MiB |
 
 ### 2,000 generated EPUBs
 
 | Interface | First screen | Library ready | Live Lua heap |
 | --- | ---: | ---: | ---: |
-| Stock KOReader | 426.53 ms | 611.64 ms | 11.336 MiB |
-| CyberUI 1.7.1 | 333.77 ms | 406.51 ms | 10.385 MiB |
-| Nagi 3.6.0 | 333.72 ms | 379.01 ms | 9.130 MiB |
+| Stock KOReader | 422.00 ms | 597.51 ms | 11.426 MiB |
+| CyberUI 1.7.1 | 328.14 ms | 400.67 ms | 10.426 MiB |
+| Nagi 3.6.1 | 331.68 ms | 369.60 ms | 9.150 MiB |
 
-Each row shows the median of 15 measured launches after one excluded setup launch. All 90 measurements shown passed. Nagi failed the immediate readiness check on the excluded setup launch in both profiles. A fresh KOReader profile can display a book cache notice. These results describe repeat launches with an existing shelf cache. The local run also rotated in the previous release as a control. Only the latest Nagi release is shown.
+Each row shows the median of 15 measured launches after one excluded setup launch. All 90 measurements shown passed. Nagi failed the immediate readiness check on the excluded setup launch in both profiles. A fresh KOReader profile can display a book cache notice. These results describe repeat launches with an existing shelf cache. Only the latest Nagi release is shown.
 
 Treat differences below 15% as noise following the [upstream study](https://github.com/d1-m4ss/kindle_benchmark/tree/b3f8edc14968487d63a64ef3bf2f9447b9b100b9).
 
