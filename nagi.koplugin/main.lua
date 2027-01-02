@@ -26,7 +26,7 @@ function Panel:init()
     self.power=powerMode()
     self.cache={}
     self.dimen = Geom:new{x=0,y=0,w=Screen:getWidth(),h=Screen:getHeight()}
-    self.ges_events={ NagiSwipe={Gesture:new{ges="swipe",range=self.dimen}}, NagiTap={Gesture:new{ges="tap",range=self.dimen}} }
+    self.ges_events={ NagiPull={Gesture:new{ges="pan",range=self.dimen}}, NagiSwipe={Gesture:new{ges="swipe",range=self.dimen}}, NagiTap={Gesture:new{ges="tap",range=self.dimen}} }
 end
 function Panel:getSize() return self.dimen end
 local Arcade=(function()
@@ -812,6 +812,7 @@ function Panel:onSetDimensions(d)
         self.targets={}
         self.dimen=Geom:new{x=0,y=0,w=w,h=h}
         self.ges_events.NagiTap[1]=Gesture:new{ges="tap",range=self.dimen}
+        self.ges_events.NagiPull[1]=Gesture:new{ges="pan",range=self.dimen}
         self.ges_events.NagiSwipe[1]=Gesture:new{ges="swipe",range=self.dimen}
         self:loadCovers()
         self:refresh()
@@ -912,7 +913,185 @@ end
 function Panel:turn(n)
     if self.pages>1 then self:setPage(self.page+n); self:loadCovers(); self:refresh() end
 end
+-- One overlay per pull. No polling or permanent status widgets.
+local Quick=Input:extend{stop_events_propagation=true}
+local function pullEnabled()
+    return G_reader_settings:readSetting("nagi_pull_down",true)
+end
+local function fromTop(ev)
+    local p=ev.start_pos or ev.pos
+    return ev.direction=="south" and p and p.y<=Screen:getHeight()*.10 and pullEnabled()
+end
+function Quick:init()
+    local w,h=Screen:getWidth(),Screen:getHeight()
+    self.dimen=Geom:new{x=0,y=0,w=w,h=h}
+    self.ges_events={QuickTap={Gesture:new{ges="tap",range=self.dimen}},
+        QuickSwipe={Gesture:new{ges="swipe",range=self.dimen}},
+        QuickDrag={Gesture:new{ges="pan",range=self.dimen}},
+        QuickRelease={Gesture:new{ges="pan_release",range=self.dimen}}}
+    local device=require("device")
+    local pd=device:getPowerDevice()
+    self.lights={}
+    if device:hasFrontlight() then
+        self.lights[1]={name="Brightness",max=pd.fl_max,step=1,
+            get=function() return pd:frontlightIntensity() end,
+            set=function(v) pd:setIntensity(v) end}
+        if device:hasNaturalLight() then
+            self.lights[2]={name="Warmth",max=100,step=5,suffix="%",
+                get=function() return pd:frontlightWarmth() end,
+                set=function(v) pd:setWarmth(v) end}
+        end
+    end
+    self.charge=pd:getCapacity()
+end
+function Quick:getSize() return self.dimen end
+function Quick:onClose()
+    if not self.closed then
+        self.closed=true
+        self.owner.quick=nil
+        UI:close(self)
+    end
+    return true
+end
+Quick.onBack=Quick.onClose
+function Quick:onSetDimensions() self:onClose() end
+function Quick:onSuspend() self:onClose() end
+function Quick:onQuickSwipe(_,ev)
+    self.drag=nil
+    if ev.direction=="north" then self:onClose()
+    elseif (ev.direction=="east" or ev.direction=="west") and ev.end_pos then
+        self:adjustTrack(ev.pos,ev.end_pos.x)
+    end
+    return true
+end
+-- Commit at lift, keeping e-ink refreshes and hardware writes off the pan path.
+function Quick:adjustTrack(start,x)
+    for _,r in ipairs(self.targets or {}) do
+        if (r.id=="Brightness" or r.id=="Warmth") and start.x>=r.x and start.x<r.x+r.w
+            and start.y>=r.y and start.y<r.y+r.h then
+            r.fn(x)
+            return
+        end
+    end
+end
+function Quick:onQuickDrag(_,ev)
+    self.drag=(ev.direction=="east" or ev.direction=="west") and ev.start_pos or nil
+    return true
+end
+function Quick:onQuickRelease(_,ev)
+    if self.drag then self:adjustTrack(self.drag,ev.pos.x);self.drag=nil end
+    return true
+end
+function Quick:onQuickTap(_,ev)
+    local x,y=ev.pos.x,ev.pos.y
+    if not self.bottom or y>=self.bottom then return self:onClose() end
+    for _,r in ipairs(self.targets) do
+        if x>=r.x and x<r.x+r.w and y>=r.y and y<r.y+r.h then
+            r.fn(x)
+            break
+        end
+    end
+    return true
+end
+function Quick:activate(key)
+    self:onClose()
+    local owner,p=self.owner,self.panel
+    if key=="home" then return owner:readerHome() end
+    if key=="night" then UI:broadcastEvent(Event:new("ToggleNightMode"));return end
+    if key=="menu" then owner.ui.menu:onShowMenu();return end
+    if p then p:go(key) else owner.ui:handleEvent(Event:new(key)) end
+end
+function Quick:paintTo(bb)
+    local w,h=self.dimen.w,self.dimen.h
+    local s=min(w,h)
+    local function unit(n) return floor(n*s/600+.5) end
+    local m,g,row,head,tile,foot=unit(24),unit(10),unit(56),unit(66),unit(72),unit(42)
+    local span=w-2*m
+    local top=head+#self.lights*row+g
+    self.bottom=top+tile*2+g+foot
+    self.targets={}
+    local function hit(id,x,y,width,height,fn)
+        self.targets[#self.targets+1]={id=id,x=x,y=y,w=width,h=height,fn=fn}
+    end
+    local function text(str,x,y,size,limit,align,face)
+        local t=Text:new{text=str,face=Font:getFace(face or "cfont",size),max_width=floor(limit),fgcolor=ink}
+        local d=t:getSize()
+        t:paintTo(bb,floor(x-(align or 0)*d.w),floor(y-d.h/2))
+        t:free()
+    end
+    local Icon=require("ui/widget/iconwidget")
+    local function icon(name,x,y,size)
+        local i=Icon:new{icon=name,width=size,height=size}
+        i:paintTo(bb,floor(x-size/2),floor(y-size/2))
+        i:free()
+    end
+    bb:paintRect(0,0,w,self.bottom,paper)
+    local line=math.max(1,unit(1))
+    bb:paintRect(0,self.bottom-line,w,line,ink)
+    text("Quick settings",m,head/2,23,span*.53,0,"NotoSerif-Regular.ttf")
+    local status=os.date("%H:%M")..(self.charge and "   ·   "..self.charge.."%" or "")
+    text(status,w-m-unit(42),head/2,15,span*.37,1)
+    icon("close",w-m-unit(10),head/2,unit(23))
+    hit("close",w-m-unit(34),0,m+unit(34),head,function() self:onClose() end)
+    bb:paintRect(m,head,span,line,gray(185))
+    for index,control in ipairs(self.lights) do
+        local y=head+(index-1)*row
+        local cy=y+floor(row/2)
+        local value=control.get()
+        local start,stop=m+unit(192),w-m-unit(55)
+        text(control.name,m,cy,16,unit(103))
+        text(value..(control.suffix or ""),m+unit(138),cy,14,unit(44),1)
+        local function adjust(v)
+            v=math.max(0,min(control.max,floor(v+.5)))
+            if v~=value then
+                control.set(v)
+                UI:setDirty(self,"ui",Geom:new{x=m,y=y,w=span,h=row})
+            end
+        end
+        local b=unit(42)
+        text("−",start-b/2,cy,22,b,.5)
+        text("+",stop+b/2,cy,22,b,.5)
+        hit(control.name.."-",start-b,y,b,row,function() adjust(value-control.step) end)
+        hit(control.name.."+",stop,y,b,row,function() adjust(value+control.step) end)
+        local bar=unit(6)
+        local amount=floor((stop-start)*value/control.max)
+        bb:paintRect(start,cy-floor(bar/2),stop-start,bar,gray(205))
+        if amount>0 then bb:paintRect(start,cy-floor(bar/2),amount,bar,ink) end
+        bb:paintRect(start+amount-unit(3),cy-unit(10),unit(6),unit(20),ink)
+        hit(control.name,start,y,stop-start,row,function(x) adjust((x-start)*control.max/(stop-start)) end)
+    end
+    local items=self.panel and {
+        {"home","Home","home"},{"library","Library","appbar.filebrowser"},{"search","Search","appbar.search"},
+        {"power","Power mode","appbar.tools"},
+    } or {
+        {"home","Home","home"},{"ShowToc","Chapters","appbar.navigation"},{"ShowBookmark","Bookmarks","bookmark"},
+        {"ShowGotoDialog","Go to page","book.opened"},
+    }
+    items[5]={"night",Screen.night_mode and "Day mode" or "Night mode","appbar.contrast"}
+    items[6]={"menu","KOReader","appbar.menu"}
+    local width=floor((span-2*g)/3)
+    for i,item in ipairs(items) do
+        local x,y=m+((i-1)%3)*(width+g),top+floor((i-1)/3)*(tile+g)
+        bb:paintBorder(x,y,width,tile,line,gray(128),unit(8))
+        icon(item[3],x+width/2,y+unit(23),unit(25))
+        text(item[2],x+width/2,y+unit(51),15,width-g,.5)
+        hit(item[1],x,y,width,tile,function() self:activate(item[1]) end)
+    end
+    icon("chevron.up",w/2,self.bottom-foot/2,unit(24))
+    hit("collapse",0,self.bottom-foot,w,foot,function() self:onClose() end)
+end
+local function openQuick(owner,panel)
+    if not owner.quick then
+        owner.quick=Quick:new{owner=owner,panel=panel}
+        UI:show(owner.quick)
+    end
+    return true
+end
+function Panel:onNagiPull(_,ev)
+    if (self.mode=="home" or self.mode=="library") and fromTop(ev) then return openQuick(self.owner,self) end
+end
 function Panel:onNagiSwipe(_,ev)
+    if self:onNagiPull(nil,ev) then return true end
     if self.mode=="home" and (ev.direction=="east" or ev.direction=="west") then
         self:turn(ev.direction=="west" and 1 or -1)
     elseif self.mode=="library" and (ev.direction=="east" or ev.direction=="west") then
@@ -1564,6 +1743,22 @@ end
 function Nagi:onReaderReady()
     local ui=self.ui
     local view=ui.view
+    if view and ui.registerTouchZones and not self.pullInstalled then
+        self.pullInstalled=true
+        local function pull(ev)
+            if not fromTop(ev) then return end
+            ui:handleEvent(Event:new("HandledAsSwipe"))
+            return openQuick(self)
+        end
+        local zones={}
+        for _,kind in ipairs({"swipe","pan"}) do
+            zones[#zones+1]={id="nagi_pull_"..kind,ges=kind,
+                screen_zone={ratio_x=0,ratio_y=0,ratio_w=1,ratio_h=kind=="pan" and 1 or .1},
+                overrides={"readermenu_ext_"..kind,"readermenu_"..kind,"rolling_"..kind,"paging_"..kind},
+                handler=pull}
+        end
+        ui:registerTouchZones(zones)
+    end
     local footer=view and view.footer
     if not Profile.enabled() or not footer or not ui.registerTouchZones
         or not footer.settings.all_at_once or not footer.settings.dynamic_filler
@@ -1681,6 +1876,8 @@ function Nagi:init()
     end
 end
 function Nagi:addToMainMenu(items)
+    items.nagi_pull_down={text="Nagi pull-down menu",sorting_hint="tools",checked_func=pullEnabled,
+        callback=function() G_reader_settings:saveSetting("nagi_pull_down",not pullEnabled()) end}
     if self.ui.view then
         if enabled() and items.filemanager then
             items.filemanager.icon="home"

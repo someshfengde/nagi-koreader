@@ -513,3 +513,70 @@ do
     assert(homes==3)
 end
 print("Reader Home label, tap boundaries, mirrored layout and menu passed")
+
+do
+    local device=package.loaded.device
+    local pd=device:getPowerDevice()
+    local light,warm=12,50
+    pd.fl_max=24
+    pd.frontlightIntensity=function() return light end
+    pd.frontlightWarmth=function() return warm end
+    pd.setIntensity=function(_,v) light=v end
+    pd.setWarmth=function(_,v) warm=v end
+    device.getPowerDevice=function() return pd end
+    device.hasFrontlight=function() return true end
+    device.hasNaturalLight=function() return true end
+    package.loaded["ui/widget/iconwidget"]=base:extend{paintTo=nop,free=nop}
+    package.loaded["ui/uimanager"].close=nop
+    local zones={}
+    local reader=plugin:new{ui={view={},handleEvent=nop,registerTouchZones=function(_,items)
+        for _,item in ipairs(items) do zones[item.id]=item.handler end
+    end}}
+    reader:onReaderReady()
+    local pull=zones.nagi_pull_swipe
+    local ev={direction="south",pos={x=300,y=6}}
+    for _,size in ipairs({{600,800},{1236,1648},{1648,1236}}) do
+        device.screen.getWidth=function()return size[1] end
+        device.screen.getHeight=function()return size[2] end
+        assert(not pull({direction="south",pos={x=300,y=300}}))
+        assert(not pull({direction="west",pos=ev.pos}))
+        values.nagi_pull_down=false
+        assert(not pull(ev))
+        values.nagi_pull_down=true
+        assert(pull(ev))
+        local q=reader.quick
+        local function render()
+            q:paintTo({paintRect=nop,paintBorder=nop})
+            local hits={}
+            for _,r in ipairs(q.targets) do
+                assert(r.x>=0 and r.x+r.w<=size[1] and r.y>=0 and r.y+r.h<=q.bottom and q.bottom<size[2])
+                hits[r.id]=r
+            end
+            return hits
+        end
+        light,warm=12,50
+        local hits=render()
+        local bar=hits.Brightness
+        local pos={x=bar.x+5,y=bar.y+1}
+
+        q:onQuickDrag(nil,{direction="east",start_pos=pos})
+        assert(light==12)
+        q:onQuickRelease(nil,{pos={x=bar.x+bar.w+100}})
+        assert(light==24)
+        hits=render()
+        hits["Brightness+"].fn()
+        assert(light==24)
+        hits.Warmth.fn(hits.Warmth.x)
+        assert(warm==0)
+        q:onQuickTap(nil,{pos={x=5,y=q.bottom+5}})
+        assert(not reader.quick)
+        assert(zones.nagi_pull_pan({direction="south",start_pos=ev.pos,pos={x=300,y=300}}))
+        reader.quick:onQuickSwipe(nil,{direction="north"})
+        assert(not reader.quick)
+    end
+    device.hasFrontlight=function() return false end
+    assert(pull(ev) and #reader.quick.lights==0)
+    reader.quick:onSuspend()
+    assert(not reader.quick)
+end
+print("Pull-down gestures, orientation, dismissal, light bounds and device capabilities passed")

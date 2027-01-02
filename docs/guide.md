@@ -2,6 +2,17 @@
 
 [Install Nagi](../README.md#install) · [Power and battery](#power-and-battery) · [Troubleshooting](#troubleshooting) · [Update or remove](#updating-or-removing-nagi)
 
+## Quick settings
+
+Swipe down from the top tenth of Home, Library or a book. Swipe up, tap below the panel, or tap the close button or bottom chevron to dismiss.
+
+- **Light** · Tap a bar, drag and release, or use the minus and plus buttons. Brightness uses the device’s range. Warmth uses a percentage. Only supported controls appear.
+- **In a book** · Choose Home to save your place and return to Nagi. Chapters, Bookmarks and Go to page open the corresponding KOReader views.
+- **On Home or in Library** · Jump to Home, Library, Search or Power mode.
+- **Anywhere in the panel** · Switch between Night mode and Day mode, or choose KOReader to open the regular menu.
+
+Turn off **Tools → Nagi pull-down menu** to restore the previous swipe behavior. This setting is useful if you already have another menu plugin or a custom gesture.
+
 ## Return from a book
 
 Tap **‹ Home** in the lower left of the Nagi reading bar. On a mirrored interface the label moves to the right. The shortcut occupies the label area, so a corner gesture there now returns home. The rest of the footer keeps its usual controls.

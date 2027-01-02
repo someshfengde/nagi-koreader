@@ -2,6 +2,12 @@
 
 [Download the latest plugin ZIP](https://github.com/someshfengde/nagi-koreader/releases/latest/download/nagi.koplugin.zip) · [Upgrade instructions](docs/guide.md#updating-or-removing-nagi)
 
+## [3.8.0](https://github.com/someshfengde/nagi-koreader/releases/tag/v3.8.0)
+
+- Swipe down from the top edge for quick settings on Home, in Library and inside books.
+- Adjust brightness and warmth on supported devices. Dragging applies a single change on release.
+- Keep native top taps and restore the original swipe through Tools.
+
 ## [3.7.0](https://github.com/someshfengde/nagi-koreader/releases/tag/v3.7.0)
 
 - Outline Home and Menu in the reading bar so they stand apart from the chapter title.
